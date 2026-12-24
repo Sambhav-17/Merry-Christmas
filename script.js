@@ -1,16 +1,24 @@
 // Both pages read the same controls. Only the game runs the simulation.
 const isController = new URLSearchParams(location.search).get("mode") === "controller";
 const role = isController ? "controller" : "game";
+const roomCode = isController ? "" : String(Math.floor(1000 + Math.random() * 9000));
 const connection = document.getElementById("status");
 const held = new Map();
 let remoteDirection = 0;
 let lastSeen = 0;
 let channel = null;
+let targetCode = "";
+let paired = false;
+let pairTimer = 0;
+let gamePhase = "landing";
+let currentScore = 0;
 
 if (isController) {
   document.getElementById("landing").hidden = true;
   document.getElementById("controller").hidden = false;
-  document.getElementById("controls").hidden = false;
+} else {
+  document.getElementById("room-code").textContent = roomCode;
+  document.getElementById("game-code").textContent = roomCode;
 }
 
 function localDirection() {
@@ -24,8 +32,14 @@ function getDirection() {
   return localDirection() || remoteDirection;
 }
 
-function sendState() {
-  if (channel) channel.postMessage({ role, direction: localDirection() });
+function sendState(type = isController ? "input" : "state") {
+  if (!channel) return;
+  if (isController) {
+    if (!paired || !targetCode) return;
+    channel.postMessage({ role, type, code: targetCode, direction: localDirection() });
+    return;
+  }
+  channel.postMessage({ role, type, code: roomCode, phase: gamePhase, score: currentScore });
 }
 
 function setInput(source, direction) {
@@ -35,6 +49,7 @@ function setInput(source, direction) {
 }
 
 function handleKey(event) {
+  if (event.target && event.target.tagName === "INPUT") return;
   if (event.type === "keydown" && (event.altKey || event.metaKey || event.ctrlKey)) return;
   const key = event.key.toLowerCase();
   if (!["arrowleft", "arrowright", "a", "d"].includes(key)) return;
@@ -67,13 +82,49 @@ function showConnection(connected) {
   if (connected) connection.textContent = isController ? "Game linked" : "Controller linked";
   else if (!isController) connection.textContent = "Solo mode";
   else if (!channel || location.protocol === "file:") connection.textContent = "Try hosted game";
-  else connection.textContent = "Waiting for game";
+  else connection.textContent = "Enter room code";
 }
 
-function disconnect() {
+function syncPadHud(phase, score) {
+  document.getElementById("pad-score").textContent = score;
+  const stateLabel = document.getElementById("pad-state");
+  const actionButton = document.getElementById("pad-action");
+  if (phase === "playing") {
+    stateLabel.textContent = "Game in progress — steer now!";
+    actionButton.hidden = true;
+  } else if (phase === "over") {
+    stateLabel.textContent = "Game over!";
+    actionButton.textContent = "Play again";
+    actionButton.hidden = false;
+  } else {
+    stateLabel.textContent = "Connected! Ready to play.";
+    actionButton.textContent = "Start game";
+    actionButton.hidden = false;
+  }
+}
+
+function setPadPaired(active, reason = "") {
+  paired = active;
+  document.getElementById("pair-form").hidden = active;
+  document.getElementById("pad-hud").hidden = !active;
+  document.getElementById("controls").hidden = !active;
+  if (!active) {
+    held.clear();
+    document.getElementById("pair-msg").textContent = reason;
+  }
+  showConnection(active);
+}
+
+function disconnect(reason = "") {
+  clearTimeout(pairTimer);
   lastSeen = 0;
   remoteDirection = 0;
-  showConnection(false);
+  if (isController) {
+    targetCode = "";
+    setPadPaired(false, reason);
+  } else {
+    showConnection(false);
+  }
 }
 
 try {
@@ -83,25 +134,84 @@ try {
 }
 showConnection(false);
 
+if (isController && !channel) {
+  document.getElementById("pair-msg").textContent =
+    "Cross-tab messaging is blocked on local files in this browser. Open over HTTP or HTTPS.";
+}
+
 if (channel) {
   channel.onmessage = ({ data }) => {
-    if (data.role === role) return;
-    if (data.closed) return disconnect();
-    if (!lastSeen) {
+    if (!data || data.role === role) return;
+    const expectedCode = isController ? targetCode : roomCode;
+    if (!expectedCode || data.code !== expectedCode) return;
+
+    if (data.type === "closed") {
+      return disconnect("Other window closed. Enter a new code to reconnect.");
+    }
+
+    if (isController) {
+      if (!paired && (data.type === "ack" || data.type === "state")) {
+        clearTimeout(pairTimer);
+        setPadPaired(true);
+      }
+      if (paired) {
+        lastSeen = Date.now();
+        syncPadHud(data.phase, data.score);
+      }
+      return;
+    }
+
+    if (!lastSeen || data.type === "pair") {
       showConnection(true);
-      sendState();
+      sendState("ack");
     }
     lastSeen = Date.now();
-    if (!isController) remoteDirection = data.direction;
+    if (data.type === "command" && data.action === "start") startGame();
+    else if (typeof data.direction === "number") remoteDirection = data.direction;
   };
 
-  // Repeat the current state so late arrivals connect and crashed tabs time out.
-  sendState();
   setInterval(() => {
-    if (lastSeen && Date.now() - lastSeen > 3000) disconnect();
+    if (lastSeen && Date.now() - lastSeen > 3000) {
+      disconnect("Connection timed out. Re-enter code to reconnect.");
+    }
     sendState();
   }, 750);
-  window.addEventListener("pagehide", () => channel.postMessage({ role, closed: true }));
+
+  window.addEventListener("pagehide", () => {
+    const code = isController ? targetCode : roomCode;
+    if (code) channel.postMessage({ role, type: "closed", code });
+  });
+}
+
+if (isController) {
+  const pairForm = document.getElementById("pair-form");
+  const codeInput = document.getElementById("code-input");
+  const pairMsg = document.getElementById("pair-msg");
+  pairForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const entered = codeInput.value.trim();
+    if (!/^\d{4}$/.test(entered)) {
+      pairMsg.textContent = "Please enter the 4-digit code shown on the game screen.";
+      return;
+    }
+    if (!channel) {
+      pairMsg.textContent = "BroadcastChannel is unavailable here. Use HTTP or HTTPS.";
+      return;
+    }
+    clearTimeout(pairTimer);
+    targetCode = entered;
+    paired = false;
+    pairMsg.textContent = "Connecting to room " + entered + "...";
+    channel.postMessage({ role, type: "pair", code: entered });
+    pairTimer = setTimeout(() => {
+      if (paired) return;
+      targetCode = "";
+      pairMsg.textContent = "No game found for code " + entered + ". Check the Game tab.";
+    }, 1200);
+  });
+  document.getElementById("pad-action").addEventListener("click", () => {
+    if (channel && paired) channel.postMessage({ role, type: "command", code: targetCode, action: "start" });
+  });
 }
 // Each character is one 3 × 3 pixel block. Dots leave the sky visible.
 const giftArt = [
@@ -155,6 +265,8 @@ let isPlaying = false;
 function startGame() {
   if (isPlaying) return;
   isPlaying = true;
+  gamePhase = "playing";
+  currentScore = 0;
   document.getElementById("landing").hidden = true;
   document.getElementById("game").hidden = false;
   document.getElementById("controls").hidden = false;
@@ -164,8 +276,8 @@ function startGame() {
   const board = document.getElementById("board");
   const ctx = board.getContext("2d");
   const scoreLabel = document.getElementById("score");
-  let score = 0;
-  scoreLabel.textContent = score;
+  scoreLabel.textContent = currentScore;
+  sendState();
 
   const sleighY = board.height - 50;
   let sleighX = board.width / 2;
@@ -201,15 +313,18 @@ function startGame() {
       const hit = Math.abs(item.x - sleighX) < 42 + 15 &&
                   Math.abs(item.y - sleighY) < 20 + 14;
       if (hit && !item.coal) {
-        score += 10;
-        scoreLabel.textContent = score;
+        currentScore += 10;
+        scoreLabel.textContent = currentScore;
+        sendState();
         items.splice(i, 1);
         continue;
       }
       drawItem(ctx, item);
       if (hit && item.coal) {
         isPlaying = false;
+        gamePhase = "over";
         over.hidden = false;
+        sendState();
       }
     }
     drawSleigh(ctx, Math.round(sleighX), sleighY, 1);

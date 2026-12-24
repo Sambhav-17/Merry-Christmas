@@ -25,10 +25,14 @@
           <span class="pad" aria-hidden="true"></span>Open controller
         </a>
       </div>
+      <p id="room-banner" class="room-code">Room code <strong id="room-code">----</strong></p>
     </section>
 
     <section id="game" hidden>
-      <div class="points">Score <span id="score">0</span></div>
+      <div class="hud">
+        <span class="points">Score <span id="score">0</span></span>
+        <span class="room-pill">Code <strong id="game-code">----</strong></span>
+      </div>
       <canvas id="board" width="480" height="540" aria-label="Move the sleigh with the left and right arrows to catch presents and avoid coal."></canvas>
       <div id="over" hidden>
         <h2>Game over</h2>
@@ -39,8 +43,20 @@
     <section id="controller" hidden>
       <div class="edition">SleighSync</div>
       <h2>Controller</h2>
-      <p>Place both tabs side by side in separate windows of the same browser. Start the game in the other window.</p>
-      <p>Hold an arrow below or use the arrow keys to steer.</p>
+      <form id="pair-form">
+        <p>Open the game tab in another window of this browser and enter its 4-digit room code.</p>
+        <div class="pair-row">
+          <input id="code-input" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="4-digit code" autocomplete="off" aria-label="4-digit room code" required>
+          <button id="connect" type="submit">Connect</button>
+        </div>
+        <p id="pair-msg" role="status"></p>
+      </form>
+      <div id="pad-hud" hidden>
+        <p class="points">Score <span id="pad-score">0</span></p>
+        <p id="pad-state">Connected! Ready to play.</p>
+        <button id="pad-action" type="button">Start game</button>
+        <p class="hint">Hold an arrow below or use the arrow keys to steer.</p>
+      </div>
     </section>
     <div id="controls" hidden>
       <button id="left" aria-label="Move left">←</button>
