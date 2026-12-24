@@ -12,6 +12,80 @@ let paired = false;
 let pairTimer = 0;
 let gamePhase = "landing";
 let currentScore = 0;
+let bestScore = readBestScore();
+let multiplier = 1;
+let shieldCharge = 0;
+let coalCount = 0;
+let muted = false;
+let audioCtx = null;
+let triggerShield = null;
+
+function readBestScore() {
+  try {
+    return Number(localStorage.getItem("sleighsync-best")) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestScore(value) {
+  if (value <= bestScore) return;
+  bestScore = value;
+  try {
+    localStorage.setItem("sleighsync-best", String(bestScore));
+  } catch {
+    // Ignore storage limits in private browsing.
+  }
+}
+
+function unlockAudio() {
+  if (muted || audioCtx) return;
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (Audio) audioCtx = new Audio();
+}
+
+function playTone(freq, duration, wave, delay, volume) {
+  if (muted) return;
+  unlockAudio();
+  if (!audioCtx) return;
+  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  const start = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(freq, start);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(start);
+  osc.stop(start + duration);
+}
+
+function playSound(kind, streak = 1) {
+  if (kind === "catch") {
+    const base = 523 + Math.min(streak - 1, 6) * 45;
+    playTone(base, 0.09, "triangle", 0, 0.12);
+    playTone(base * 1.25, 0.12, "triangle", 0.06, 0.12);
+  } else if (kind === "gold") {
+    playTone(659, 0.08, "triangle", 0, 0.14);
+    playTone(784, 0.09, "triangle", 0.06, 0.14);
+    playTone(1046, 0.16, "triangle", 0.12, 0.14);
+  } else if (kind === "power") {
+    [440, 554, 659, 880].forEach((freq, i) => playTone(freq, 0.1, "square", i * 0.055, 0.07));
+  } else if (kind === "hit") {
+    playTone(210, 0.14, "sawtooth", 0, 0.11);
+    playTone(110, 0.24, "sawtooth", 0.1, 0.11);
+  }
+}
+
+const muteButton = document.getElementById("mute");
+muteButton.addEventListener("click", () => {
+  muted = !muted;
+  muteButton.setAttribute("aria-pressed", String(muted));
+  muteButton.textContent = muted ? "Sound Off" : "Sound On";
+  if (!muted) playSound("catch", 1);
+});
 
 if (isController) {
   document.getElementById("landing").hidden = true;
@@ -19,6 +93,7 @@ if (isController) {
 } else {
   document.getElementById("room-code").textContent = roomCode;
   document.getElementById("game-code").textContent = roomCode;
+  document.getElementById("best-score").textContent = bestScore;
 }
 
 function localDirection() {
@@ -32,14 +107,25 @@ function getDirection() {
   return localDirection() || remoteDirection;
 }
 
-function sendState(type = isController ? "input" : "state") {
+function sendState(type = isController ? "input" : "state", echoAt = 0) {
   if (!channel) return;
   if (isController) {
     if (!paired || !targetCode) return;
-    channel.postMessage({ role, type, code: targetCode, direction: localDirection() });
+    channel.postMessage({ role, type, code: targetCode, direction: localDirection(), pingAt: Date.now() });
     return;
   }
-  channel.postMessage({ role, type, code: roomCode, phase: gamePhase, score: currentScore });
+  channel.postMessage({
+    role,
+    type,
+    code: roomCode,
+    phase: gamePhase,
+    score: currentScore,
+    best: bestScore,
+    multiplier,
+    shieldCharge,
+    coalCount,
+    echoAt
+  });
 }
 
 function setInput(source, direction) {
@@ -52,6 +138,15 @@ function handleKey(event) {
   if (event.target && event.target.tagName === "INPUT") return;
   if (event.type === "keydown" && (event.altKey || event.metaKey || event.ctrlKey)) return;
   const key = event.key.toLowerCase();
+  if (key === " " && event.type === "keydown" && !event.repeat) {
+    event.preventDefault();
+    if (isController && channel && paired) {
+      channel.postMessage({ role, type: "command", code: targetCode, action: "shield", pingAt: Date.now() });
+    } else if (!isController && triggerShield) {
+      triggerShield();
+    }
+    return;
+  }
   if (!["arrowleft", "arrowright", "a", "d"].includes(key)) return;
   event.preventDefault();
   if (event.repeat) return;
@@ -85,14 +180,32 @@ function showConnection(connected) {
   else connection.textContent = "Enter room code";
 }
 
-function syncPadHud(phase, score) {
-  document.getElementById("pad-score").textContent = score;
+function syncPadHud(data) {
+  document.getElementById("pad-score").textContent = data.score ?? 0;
+  document.getElementById("pad-best").textContent = data.best ?? 0;
+  document.getElementById("pad-combo").textContent = "x" + (data.multiplier || 1);
+  if (data.echoAt) {
+    document.getElementById("pad-ping").textContent = Math.max(1, Date.now() - data.echoAt) + " ms";
+  }
+
+  const alertLabel = document.getElementById("pad-alert");
+  const storm = data.phase === "playing" && (data.coalCount || 0) >= 3;
+  alertLabel.classList.toggle("danger", storm);
+  alertLabel.textContent = storm ? `Radar: Coal storm (${data.coalCount})!` : "Radar: Clear skies";
+
+  const shieldButton = document.getElementById("pad-shield");
+  const charge = data.shieldCharge || 0;
+  const shieldReady = data.phase === "playing" && charge >= 3;
+  shieldButton.disabled = !shieldReady;
+  shieldButton.classList.toggle("ready", shieldReady);
+  shieldButton.textContent = shieldReady ? "Blast Coal!" : `Shield ${charge}/3`;
+
   const stateLabel = document.getElementById("pad-state");
   const actionButton = document.getElementById("pad-action");
-  if (phase === "playing") {
+  if (data.phase === "playing") {
     stateLabel.textContent = "Game in progress — steer now!";
     actionButton.hidden = true;
-  } else if (phase === "over") {
+  } else if (data.phase === "over") {
     stateLabel.textContent = "Game over!";
     actionButton.textContent = "Play again";
     actionButton.hidden = false;
@@ -156,17 +269,18 @@ if (channel) {
       }
       if (paired) {
         lastSeen = Date.now();
-        syncPadHud(data.phase, data.score);
+        syncPadHud(data);
       }
       return;
     }
 
-    if (!lastSeen || data.type === "pair") {
+    if (!lastSeen || data.type === "pair" || data.pingAt) {
       showConnection(true);
-      sendState("ack");
+      sendState(data.type === "pair" ? "ack" : "state", data.pingAt || 0);
     }
     lastSeen = Date.now();
     if (data.type === "command" && data.action === "start") startGame();
+    else if (data.type === "command" && data.action === "shield" && triggerShield) triggerShield();
     else if (typeof data.direction === "number") remoteDirection = data.direction;
   };
 
@@ -202,7 +316,7 @@ if (isController) {
     targetCode = entered;
     paired = false;
     pairMsg.textContent = "Connecting to room " + entered + "...";
-    channel.postMessage({ role, type: "pair", code: entered });
+    channel.postMessage({ role, type: "pair", code: entered, pingAt: Date.now() });
     pairTimer = setTimeout(() => {
       if (paired) return;
       targetCode = "";
@@ -210,7 +324,12 @@ if (isController) {
     }, 1200);
   });
   document.getElementById("pad-action").addEventListener("click", () => {
-    if (channel && paired) channel.postMessage({ role, type: "command", code: targetCode, action: "start" });
+    unlockAudio();
+    if (channel && paired) channel.postMessage({ role, type: "command", code: targetCode, action: "start", pingAt: Date.now() });
+  });
+  document.getElementById("pad-shield").addEventListener("click", () => {
+    unlockAudio();
+    if (channel && paired) channel.postMessage({ role, type: "command", code: targetCode, action: "shield", pingAt: Date.now() });
   });
 }
 // Each character is one 3 × 3 pixel block. Dots leave the sky visible.
@@ -250,10 +369,12 @@ function drawItem(ctx, item) {
   const art = item.coal ? coalArt : giftArt;
   const left = Math.round(item.x) - 18;
   const top = Math.round(item.y) - 16;
+  const goldMap = { r: "y", d: "o", y: "m" };
   for (let row = 0; row < art.length; row++) {
     for (let col = 0; col < art[row].length; col++) {
-      const block = art[row][col];
+      let block = art[row][col];
       if (block === ".") continue;
+      if (item.gold && goldMap[block]) block = goldMap[block];
       ctx.fillStyle = blockColors[block];
       ctx.fillRect(left + col * 3, top + row * 3, 3, 3);
     }
@@ -264,9 +385,13 @@ let isPlaying = false;
 
 function startGame() {
   if (isPlaying) return;
+  unlockAudio();
   isPlaying = true;
   gamePhase = "playing";
   currentScore = 0;
+  multiplier = 1;
+  shieldCharge = 0;
+  coalCount = 0;
   document.getElementById("landing").hidden = true;
   document.getElementById("game").hidden = false;
   document.getElementById("controls").hidden = false;
@@ -276,35 +401,129 @@ function startGame() {
   const board = document.getElementById("board");
   const ctx = board.getContext("2d");
   const scoreLabel = document.getElementById("score");
+  const bestLabel = document.getElementById("best-score");
+  const comboBadge = document.getElementById("combo-badge");
   scoreLabel.textContent = currentScore;
-  sendState();
+  bestLabel.textContent = bestScore;
+  comboBadge.hidden = true;
 
   const sleighY = board.height - 50;
   let sleighX = board.width / 2;
-  const items = [{ x: sleighX, y: 18, coal: false }];
+  let sleighTilt = 0;
+  let streak = 0;
+  let shieldTimer = 0;
+  const items = [{ x: sleighX, y: 18, coal: false, gold: false }];
+  const particles = [];
+  const popups = [];
+  const flurries = Array.from({ length: 18 }, (_, i) => ({
+    x: (i * 73) % board.width,
+    y: (i * 131) % board.height,
+    speed: 28 + (i % 5) * 9
+  }));
   let untilDrop = 0.85;
+  let trailTimer = 0;
   let lastTime = performance.now();
+
+  function spawnBurst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 50 + Math.random() * 110;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 30,
+        life: 0.45,
+        color,
+        size: 4
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x, y, text, life: 0.75, color });
+  }
+
+  function updateHud() {
+    scoreLabel.textContent = currentScore;
+    saveBestScore(currentScore);
+    bestLabel.textContent = bestScore;
+    comboBadge.hidden = multiplier <= 1;
+    comboBadge.textContent = "x" + multiplier;
+    sendState();
+  }
+
+  triggerShield = () => {
+    if (!isPlaying || shieldCharge < 3) return;
+    shieldCharge = 0;
+    shieldTimer = 2.0;
+    playSound("power");
+    let blasted = 0;
+    for (let i = items.length - 1; i >= 0; i--) {
+      if (!items[i].coal) continue;
+      const bonus = 15 * multiplier;
+      currentScore += bonus;
+      blasted++;
+      spawnBurst(items[i].x, items[i].y, "#76ffdb", 8);
+      addPopup(items[i].x, items[i].y, "+" + bonus, "#76ffdb");
+      items.splice(i, 1);
+    }
+    coalCount = 0;
+    addPopup(sleighX, sleighY - 38, blasted ? "COAL BLAST!" : "SHIELD ON!", "#ffda7b");
+    updateHud();
+  };
+
+  sendState();
 
   function frame(now) {
     // Convert milliseconds to seconds. Limit large jumps after switching tabs.
     const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
     lastTime = now;
-    sleighX += getDirection() * 340 * dt;
+    const dir = getDirection();
+    sleighX += dir * 340 * dt;
     sleighX = Math.max(48, Math.min(board.width - 48, sleighX));
+    sleighTilt += (dir * 0.09 - sleighTilt) * Math.min(1, dt * 12);
+    if (shieldTimer > 0) shieldTimer = Math.max(0, shieldTimer - dt);
 
+    trailTimer -= dt;
+    if (dir !== 0 && trailTimer <= 0) {
+      trailTimer = 0.05;
+      particles.push({ x: sleighX - dir * 32, y: sleighY + 18, vx: -dir * 30, vy: 20, life: 0.3, color: "#dcfaff", size: 3 });
+    }
+
+    const fallSpeed = 205 + Math.min(currentScore * 0.16, 130);
+    const dropGap = Math.max(0.48, 0.85 - currentScore * 0.0005);
     untilDrop -= dt;
     if (untilDrop <= 0) {
       const x = 24 + Math.random() * (board.width - 48);
-      items.push({ x, y: -18, coal: Math.random() < 0.4 });
-      untilDrop += 0.85;
+      const roll = Math.random();
+      const gold = roll < 0.1;
+      const coal = !gold && roll < 0.48;
+      items.push({ x, y: -18, coal, gold });
+      untilDrop += dropGap;
     }
 
     ctx.clearRect(0, 0, board.width, board.height);
+
+    // Lightweight background flurries inside the board.
+    ctx.fillStyle = "#dcfaff55";
+    for (const flake of flurries) {
+      flake.y += (flake.speed + fallSpeed * 0.12) * dt;
+      flake.x += Math.sin(now / 700 + flake.y * 0.03) * 14 * dt;
+      if (flake.y > board.height) { flake.y = -4; flake.x = Math.random() * board.width; }
+      ctx.fillRect(Math.round(flake.x), Math.round(flake.y), 2, 2);
+    }
+
+    let activeCoal = 0;
     // Walk backwards so removing an item never skips the next one.
     for (let i = items.length - 1; i >= 0; i--) {
       const item = items[i];
-      item.y += 205 * dt;
+      item.y += fallSpeed * dt;
       if (item.y > board.height + 18) {
+        if (!item.coal && streak > 0) {
+          streak = 0;
+          multiplier = 1;
+          updateHud();
+        }
         items.splice(i, 1);
         continue;
       }
@@ -313,21 +532,83 @@ function startGame() {
       const hit = Math.abs(item.x - sleighX) < 42 + 15 &&
                   Math.abs(item.y - sleighY) < 20 + 14;
       if (hit && !item.coal) {
-        currentScore += 10;
-        scoreLabel.textContent = currentScore;
-        sendState();
+        streak += 1;
+        multiplier = Math.min(4, 1 + Math.floor((streak - 1) / 3));
+        const pts = (item.gold ? 50 : 10) * multiplier;
+        currentScore += pts;
+        shieldCharge = Math.min(3, shieldCharge + (item.gold ? 2 : 1));
+        playSound(item.gold ? "gold" : "catch", streak);
+        spawnBurst(item.x, item.y, item.gold ? "#ffea71" : "#ff405c", item.gold ? 10 : 6);
+        addPopup(item.x, item.y - 12, "+" + pts + (multiplier > 1 ? " x" + multiplier : ""), item.gold ? "#ffea71" : "#76ffdb");
+        updateHud();
         items.splice(i, 1);
         continue;
       }
+      if (hit && item.coal && shieldTimer > 0) {
+        const bonus = 15 * multiplier;
+        currentScore += bonus;
+        playSound("catch", streak + 1);
+        spawnBurst(item.x, item.y, "#76ffdb", 7);
+        addPopup(item.x, item.y - 10, "+" + bonus, "#76ffdb");
+        updateHud();
+        items.splice(i, 1);
+        continue;
+      }
+      if (item.coal) activeCoal++;
       drawItem(ctx, item);
       if (hit && item.coal) {
         isPlaying = false;
+        triggerShield = null;
         gamePhase = "over";
+        saveBestScore(currentScore);
+        bestLabel.textContent = bestScore;
+        document.getElementById("over-best").textContent = "Best score: " + bestScore;
         over.hidden = false;
+        playSound("hit");
+        spawnBurst(sleighX, sleighY, "#ff852b", 12);
         sendState();
       }
     }
-    drawSleigh(ctx, Math.round(sleighX), sleighY, 1);
+
+    if (activeCoal !== coalCount) {
+      coalCount = activeCoal;
+      sendState();
+    }
+
+    ctx.save();
+    ctx.translate(Math.round(sleighX), sleighY);
+    ctx.rotate(sleighTilt);
+    if (shieldTimer > 0) {
+      ctx.strokeStyle = "#76ffdb";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 54, 30, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    drawSleigh(ctx, 0, 0, 1);
+    ctx.restore();
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+
+    ctx.font = "bold 15px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.life -= dt;
+      if (pop.life <= 0) { popups.splice(i, 1); continue; }
+      pop.y -= 38 * dt;
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+    }
+
     if (isPlaying) requestAnimationFrame(frame);
   }
 

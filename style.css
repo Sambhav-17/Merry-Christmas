@@ -17,7 +17,7 @@ canvas { display: block; image-rendering: pixelated; }
   z-index: -1;
 }
 
-header, strong, #status, .actions, #controls, button, a {
+header, strong, .header-right, #status, .actions, #controls, button, a {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,6 +28,19 @@ header {
   justify-content: space-between;
   padding: 0 4vw;
 }
+.header-right { gap: 8px; }
+button.icon-btn {
+  min-height: 32px;
+  min-width: 0;
+  padding: 5px 11px;
+  font-size: 12px;
+  border-radius: 20px;
+  background: #071537cc;
+  border: 1px solid #ffffff36;
+  box-shadow: none;
+  color: #bce4ff;
+}
+button.icon-btn[aria-pressed="true"] { color: #ff8c9b; border-color: #ff8c9b66; }
 strong { font-size: 18px; letter-spacing: -.6px; font-weight: 900; }
 
 /* A ribbon, a lid and two loops form the arcade logo. */
@@ -144,27 +157,39 @@ button:active, a:active, button.pressed { transform: translateY(4px); box-shadow
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 0 4px;
 }
-.room-code, .room-pill {
-  font: bold 14px ui-monospace, monospace;
-  letter-spacing: .12em;
+#combo-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #ffda7b;
+  color: #091532;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.room-code, .room-pill, .best-pill {
+  font: bold 13px ui-monospace, monospace;
+  letter-spacing: .1em;
   text-transform: uppercase;
   color: #bce4ff;
 }
 .room-code { margin-top: 18px; }
-.room-code strong, .room-pill strong {
+.room-code strong, .room-pill strong, .best-pill strong {
   display: inline-block;
-  margin-left: 6px;
-  padding: 3px 10px;
+  margin-left: 4px;
+  padding: 3px 8px;
   border-radius: 6px;
   background: #071537cc;
   border: 1px solid #6fffd280;
   color: #76ffdb;
-  font-size: 16px;
-  letter-spacing: .2em;
+  font-size: 15px;
+  letter-spacing: .16em;
 }
-.room-pill strong { font-size: 14px; padding: 2px 8px; }
+.room-pill strong, .best-pill strong { font-size: 13px; padding: 2px 7px; }
+.best-pill strong { border-color: #ffda7b80; color: #ffda7b; }
+.best-over { margin: 0; font-size: 16px; color: #ffda7b; }
 #board { width: 100%; background: #0c1c42ca; outline: 2px solid #8ccffb80; }
 #over {
   position: absolute;
@@ -198,9 +223,43 @@ button:active, a:active, button.pressed { transform: translateY(4px); box-shadow
 #code-input::placeholder { color: #84a6d2; font-size: 15px; letter-spacing: .04em; }
 #connect { min-width: 150px; }
 #pair-msg { min-height: 24px; margin-top: 14px; font-size: 15px; color: #ffda7b; }
-#pad-hud { margin-top: 16px; display: grid; gap: 12px; justify-items: center; }
-#pad-hud p { margin: 0; }
-.hint { font-size: 14px; color: #bce4ff; }
+#pad-hud { margin-top: 12px; display: grid; gap: 8px; justify-items: center; width: 100%; }
+#pad-hud p { margin: 0; font-size: 14px; }
+.telemetry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(100%, 340px);
+}
+.telemetry span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #071537cc;
+  border: 1px solid #ffffff2b;
+  font: bold 12px ui-monospace, monospace;
+  text-transform: uppercase;
+  color: #bce4ff;
+}
+.telemetry strong { font-size: 14px; color: #ffda7b; }
+.radar-alert {
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: #071537cc;
+  border: 1px solid #8ccffb55;
+  color: #76ffdb;
+  font: bold 12px ui-monospace, monospace;
+}
+.radar-alert.danger { border-color: #ff6b7a; color: #ff9ba6; background: #4a1228cc; }
+.pad-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: 100%; }
+.pad-actions button { min-width: 148px; min-height: 46px; font-size: 15px; padding: 0 14px; }
+button.shield-btn { background: #14536b; border-color: #6fffd2; box-shadow: 0 5px #0b2d42, 0 8px #07102c; }
+button.shield-btn:disabled { opacity: .55; cursor: not-allowed; filter: none; transform: none; }
+button.shield-btn.ready { background: #0f8a78; color: #fffde2; animation: pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { filter: brightness(1.22); } }
+.hint { font-size: 13px; color: #bce4ff; }
 #controls { margin-top: 16px; width: min(100%, 480px); }
 #controls button {
   flex: 1;
@@ -214,9 +273,11 @@ button:active, a:active, button.pressed { transform: translateY(4px); box-shadow
 #controller:not([hidden]) + #controls button { min-height: 18svh; }
 
 @media (max-width: 520px) {
-  header { height: 64px; }
-  strong { font-size: 14px; gap: 7px; }
-  #status { font-size: 11px; padding: 6px 8px; }
+  header { height: 60px; }
+  strong { font-size: 13px; gap: 6px; }
+  button.icon-btn { font-size: 11px; padding: 4px 8px; }
+  #status { font-size: 11px; padding: 5px 8px; }
+  .hud .points, .best-pill, .room-pill { font-size: 11px; letter-spacing: .04em; }
   .edition { font-size: 12px; }
   .actions { flex-direction: column; }
   .actions > * { width: min(252px, 85vw); }

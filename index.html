@@ -11,7 +11,10 @@
   <canvas id="scenery" aria-hidden="true"></canvas>
   <header>
     <strong><span class="gift" aria-hidden="true"></span>Frostbyte Arcade</strong>
-    <span id="status" role="status">Solo mode</span>
+    <div class="header-right">
+      <button id="mute" type="button" class="icon-btn" aria-pressed="false" title="Toggle sound">Sound On</button>
+      <span id="status" role="status">Solo mode</span>
+    </div>
   </header>
   <main>
     <section id="landing">
@@ -30,12 +33,14 @@
 
     <section id="game" hidden>
       <div class="hud">
-        <span class="points">Score <span id="score">0</span></span>
+        <span class="points">Score <span id="score">0</span> <small id="combo-badge" hidden>x1</small></span>
+        <span class="best-pill">Best <strong id="best-score">0</strong></span>
         <span class="room-pill">Code <strong id="game-code">----</strong></span>
       </div>
       <canvas id="board" width="480" height="540" aria-label="Move the sleigh with the left and right arrows to catch presents and avoid coal."></canvas>
       <div id="over" hidden>
         <h2>Game over</h2>
+        <p id="over-best" class="best-over">Best score: 0</p>
         <button id="restart">Play again</button>
       </div>
     </section>
@@ -52,10 +57,19 @@
         <p id="pair-msg" role="status"></p>
       </form>
       <div id="pad-hud" hidden>
-        <p class="points">Score <span id="pad-score">0</span></p>
+        <div class="telemetry">
+          <span>Score <strong id="pad-score">0</strong></span>
+          <span>Best <strong id="pad-best">0</strong></span>
+          <span>Combo <strong id="pad-combo">x1</strong></span>
+          <span>Sync <strong id="pad-ping">-- ms</strong></span>
+        </div>
         <p id="pad-state">Connected! Ready to play.</p>
-        <button id="pad-action" type="button">Start game</button>
-        <p class="hint">Hold an arrow below or use the arrow keys to steer.</p>
+        <p id="pad-alert" class="radar-alert">Radar: Clear skies</p>
+        <div class="pad-actions">
+          <button id="pad-shield" type="button" class="shield-btn" disabled>Shield 0/3</button>
+          <button id="pad-action" type="button">Start game</button>
+        </div>
+        <p class="hint">Hold ← / → or press Space to blast coal when Shield is ready.</p>
       </div>
     </section>
     <div id="controls" hidden>
