@@ -1,1 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SleighSync · Frostbyte Arcade</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <canvas id="scenery" aria-hidden="true"></canvas>
+  <header>
+    <strong><span class="gift" aria-hidden="true"></span>Frostbyte Arcade</strong>
+    <span id="status" role="status">Solo mode</span>
+  </header>
+  <main>
+    <section id="landing">
+      <canvas id="hero" width="320" height="110" aria-hidden="true"></canvas>
+      <div class="edition">Christmas Edition</div>
+      <h1>Sleigh<span>Sync</span></h1>
+      <p>Catch the presents. Dodge the coal.</p>
+      <div class="actions">
+        <button id="start"><span class="play" aria-hidden="true"></span>Start game</button>
+        <a href="?mode=controller" target="_blank" rel="noopener">
+          <span class="pad" aria-hidden="true"></span>Open controller
+        </a>
+      </div>
+    </section>
 
+    <section id="game" hidden>
+      <div class="points">Score <span id="score">0</span></div>
+      <canvas id="board" width="480" height="540" aria-label="Move the sleigh with the left and right arrows to catch presents and avoid coal."></canvas>
+      <div id="over" hidden>
+        <h2>Game over</h2>
+        <button id="restart">Play again</button>
+      </div>
+    </section>
+
+    <section id="controller" hidden>
+      <div class="edition">SleighSync</div>
+      <h2>Controller</h2>
+      <p>Place both tabs side by side in separate windows of the same browser. Start the game in the other window.</p>
+      <p>Hold an arrow below or use the arrow keys to steer.</p>
+    </section>
+    <div id="controls" hidden>
+      <button id="left" aria-label="Move left">←</button>
+      <button id="right" aria-label="Move right">→</button>
+    </div>
+  </main>
+</body>
+</html>
