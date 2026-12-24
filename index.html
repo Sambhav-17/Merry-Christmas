@@ -2,79 +2,222 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SleighSync · Frostbyte Arcade</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SleighSync · Reindeer Hill Climb</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="script.js"></script>
 </head>
 <body>
   <canvas id="scenery" aria-hidden="true"></canvas>
-  <header>
-    <strong><span class="gift" aria-hidden="true"></span>Frostbyte Arcade</strong>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="gift-badge" aria-hidden="true"></span>
+      <span class="brand-name">Frostbyte Arcade</span>
+    </div>
     <div class="header-right">
-      <button id="mute" type="button" class="icon-btn" aria-pressed="false" title="Toggle sound">Sound On</button>
-      <span id="status" role="status">Solo mode</span>
+      <button id="mute" type="button" class="pill-btn" aria-pressed="false" title="Toggle sound">
+        <span class="sound-dot" aria-hidden="true"></span>
+        <span id="mute-label">Sound On</span>
+      </button>
+      <span id="status" class="status-pill" role="status">Solo mode</span>
     </div>
   </header>
+
   <main>
-    <section id="landing">
-      <canvas id="hero" width="320" height="110" aria-hidden="true"></canvas>
-      <div class="edition">Christmas Edition</div>
+    <!-- SCREEN 1A: LANDING -->
+    <section id="landing" class="glass-panel hero-card">
+      <canvas id="hero" width="440" height="130" aria-hidden="true"></canvas>
+      <div class="edition">Reindeer Hill Climb</div>
       <h1>Sleigh<span>Sync</span></h1>
-      <p>Catch the presents. Dodge the coal.</p>
+      <p class="subtitle">Ride Santa's sleigh with Rudolph, climb snowy peaks, land flips &amp; fire Reindeer Turbo.</p>
+
       <div class="actions">
-        <button id="start"><span class="play" aria-hidden="true"></span>Start game</button>
-        <a id="open-controller" href="?mode=controller" target="_blank" rel="noopener">
-          <span class="pad" aria-hidden="true"></span>Open controller
+        <button id="start" type="button" class="btn-primary">
+          <span class="icon-play" aria-hidden="true"></span>
+          <span>Start Climb</span>
+        </button>
+        <a id="open-controller" class="btn-secondary" href="?mode=controller" target="_blank" rel="noopener">
+          <span class="icon-pad" aria-hidden="true"></span>
+          <span>Open Controller</span>
         </a>
       </div>
-      <p id="room-banner" class="room-code">Room code <strong id="room-code">----</strong></p>
+
+      <p id="room-banner" class="room-code">
+        Room code <strong id="room-code">----</strong>
+      </p>
+      <p class="controls-hint">
+        Drive: <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> · Turbo: <kbd>Space</kbd>
+      </p>
     </section>
 
+    <!-- SCREEN 1B: GAME STAGE -->
     <section id="game" hidden>
-      <div class="hud">
-        <span class="points">Score <span id="score">0</span> <small id="combo-badge" hidden>x1</small></span>
-        <span class="best-pill">Best <strong id="best-score">0</strong></span>
-        <span class="room-pill">Code <strong id="game-code">----</strong></span>
+      <div class="hud-bar">
+        <div class="hud-group">
+          <div class="hud-card">
+            <span class="hud-label">Distance</span>
+            <strong id="hud-distance" class="hud-value">0 m</strong>
+            <small class="hud-sub">Best <span id="hud-best">0 m</span></small>
+          </div>
+          <div class="hud-card">
+            <span class="hud-label">Score</span>
+            <strong id="hud-coins" class="hud-value gold">0</strong>
+            <small class="hud-sub">Flips <span id="hud-flips">0</span></small>
+          </div>
+        </div>
+
+        <!-- Animated Speedometer Arc Gauge -->
+        <div class="hud-card gauge-card" aria-label="Speedometer">
+          <svg class="speedo-svg" viewBox="0 0 120 74" aria-hidden="true">
+            <defs>
+              <linearGradient id="speedoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#6fffd2" />
+                <stop offset="60%" stop-color="#ffd966" />
+                <stop offset="100%" stop-color="#ff4f6d" />
+              </linearGradient>
+            </defs>
+            <path class="speedo-track" d="M 14 62 A 46 46 0 0 1 106 62" />
+            <path id="speed-arc" class="speedo-fill" d="M 14 62 A 46 46 0 0 1 106 62" />
+            <g id="speed-needle" class="speedo-needle">
+              <line x1="60" y1="62" x2="60" y2="23" />
+              <circle cx="60" cy="62" r="4.5" />
+            </g>
+          </svg>
+          <div class="speedo-readout">
+            <strong id="speed-value">0</strong><span>km/h</span>
+          </div>
+        </div>
+
+        <div class="hud-group meters-group">
+          <div id="fuel-card" class="hud-card meter-card" data-low="false">
+            <div class="meter-head">
+              <span class="hud-label">Magic Fuel</span>
+              <strong id="fuel-pct" class="hud-mini">100%</strong>
+            </div>
+            <div class="meter-track">
+              <div id="fuel-fill" class="meter-fill fuel-fill" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <div id="turbo-card" class="hud-card meter-card" data-ready="true" data-active="false">
+            <div class="meter-head">
+              <span class="hud-label">Turbo</span>
+              <strong id="turbo-pct" class="hud-mini">100%</strong>
+            </div>
+            <div class="meter-track">
+              <div id="turbo-fill" class="meter-fill turbo-fill" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <div class="hud-card code-card">
+            <span class="hud-label">Room</span>
+            <strong id="game-code" class="code-badge">----</strong>
+          </div>
+        </div>
       </div>
-      <canvas id="board" width="480" height="540" aria-label="Move the sleigh with the left and right arrows to catch presents and avoid coal."></canvas>
-      <div id="over" hidden>
-        <h2>Game over</h2>
-        <p id="over-best" class="best-over">Best score: 0</p>
-        <button id="restart">Play again</button>
+
+      <div class="stage-wrap">
+        <canvas id="board" width="960" height="540"
+          aria-label="SleighSync Reindeer Hill Climb canvas. Use Brake, Gas, and Turbo controls."></canvas>
+
+        <div id="over" class="glass-overlay" hidden>
+          <div class="over-card glass-panel">
+            <div id="over-reason" class="over-badge">Run Complete</div>
+            <h2>Sleigh Down!</h2>
+            <div class="over-stats">
+              <div><span>Distance</span><strong id="over-distance">0 m</strong></div>
+              <div><span>Best</span><strong id="over-best">0 m</strong></div>
+              <div><span>Score</span><strong id="over-coins">0</strong></div>
+              <div><span>Flips</span><strong id="over-flips">0</strong></div>
+            </div>
+            <button id="restart" type="button" class="btn-primary">
+              <span class="icon-play" aria-hidden="true"></span>
+              <span>Play Again</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section id="controller" hidden>
+    <!-- SCREEN 2: SMART CONTROLLER DASHBOARD (?mode=controller) -->
+    <section id="controller" class="glass-panel controller-shell" hidden>
       <div class="edition">SleighSync</div>
-      <h2>Controller</h2>
-      <form id="pair-form">
-        <p>Open the game tab in another window of this browser and enter its 4-digit room code.</p>
+      <h2>Smart Controller</h2>
+
+      <form id="pair-form" novalidate>
+        <p class="pair-desc">Enter the 4-digit room code displayed on the Game tab to pair.</p>
         <div class="pair-row">
-          <input id="code-input" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="4-digit code" autocomplete="off" aria-label="4-digit room code" required>
-          <button id="connect" type="submit">Connect</button>
+          <input id="code-input" type="text" inputmode="numeric" maxlength="4"
+            pattern="[0-9]{4}" placeholder="0000" autocomplete="off"
+            aria-label="4-digit room code" required>
+          <button id="connect" type="submit" class="btn-primary">Connect</button>
         </div>
         <p id="pair-msg" role="status"></p>
       </form>
+
       <div id="pad-hud" hidden>
-        <div class="telemetry">
-          <span>Score <strong id="pad-score">0</strong></span>
-          <span>Best <strong id="pad-best">0</strong></span>
-          <span>Combo <strong id="pad-combo">x1</strong></span>
-          <span>Sync <strong id="pad-ping">-- ms</strong></span>
+        <div class="pad-top-row">
+          <span id="pad-state" class="pad-state-pill">Connected · Ready</span>
+          <span class="ping-pill">Sync <strong id="pad-ping">-- ms</strong></span>
         </div>
-        <p id="pad-state">Connected! Ready to play.</p>
-        <p id="pad-alert" class="radar-alert">Radar: Clear skies</p>
+
+        <div class="pad-telemetry">
+          <div class="tele-card">
+            <span class="tele-label">Speed</span>
+            <strong id="pad-speed" class="tele-val">0 km/h</strong>
+            <div class="mini-bar"><div id="pad-speed-bar" class="mini-fill cyan" style="width:0%"></div></div>
+          </div>
+          <div id="pad-fuel-card" class="tele-card" data-low="false">
+            <span class="tele-label">Magic Fuel</span>
+            <strong id="pad-fuel" class="tele-val">100%</strong>
+            <div class="mini-bar"><div id="pad-fuel-bar" class="mini-fill fuel" style="width:100%"></div></div>
+          </div>
+          <div class="tele-card">
+            <span class="tele-label">Distance</span>
+            <strong id="pad-distance" class="tele-val">0 m</strong>
+            <small class="tele-sub">Best <span id="pad-best">0 m</span></small>
+          </div>
+          <div class="tele-card">
+            <span class="tele-label">Score / Flips</span>
+            <strong id="pad-coins" class="tele-val gold">0</strong>
+            <small class="tele-sub">Flips <span id="pad-flips">0</span></small>
+          </div>
+        </div>
+
+        <div id="pad-alert" class="radar-alert" data-tone="clear">Trail clear — ready to climb</div>
+
         <div class="pad-actions">
-          <button id="pad-shield" type="button" class="shield-btn" disabled>Shield 0/3</button>
-          <button id="pad-action" type="button">Start game</button>
+          <button id="pad-action" type="button" class="btn-primary">Start Climb</button>
         </div>
-        <p class="hint">Hold ← / → or press Space to blast coal when Shield is ready.</p>
       </div>
     </section>
-    <div id="controls" hidden>
-      <button id="left" aria-label="Move left">←</button>
-      <button id="right" aria-label="Move right">→</button>
+
+    <!-- SHARED TACTILE PEDAL DECK -->
+    <div id="controls" class="pedal-deck" hidden>
+      <button id="pedal-brake" type="button" class="pedal pedal-brake" aria-label="Brake or Reverse (Left / A)">
+        <span class="pedal-key">A / ←</span>
+        <span class="pedal-plate">
+          <span class="pedal-tread" aria-hidden="true"></span>
+          <span class="pedal-title">BRAKE</span>
+        </span>
+      </button>
+
+      <button id="pedal-turbo" type="button" class="pedal pedal-turbo" data-ready="true" data-active="false"
+        aria-label="Reindeer Turbo (Space)">
+        <span class="turbo-ring" aria-hidden="true"></span>
+        <span class="pedal-key">SPACE</span>
+        <span class="pedal-title">TURBO</span>
+        <span id="pedal-turbo-pct" class="turbo-sub">100%</span>
+      </button>
+
+      <button id="pedal-gas" type="button" class="pedal pedal-gas" aria-label="Gas Throttle (Right / D)">
+        <span class="pedal-key">D / →</span>
+        <span class="pedal-plate">
+          <span class="pedal-tread" aria-hidden="true"></span>
+          <span class="pedal-title">GAS</span>
+        </span>
+      </button>
     </div>
   </main>
 </body>
