@@ -413,6 +413,23 @@ function drawWinter() {
   }
 }
 
+function openControllerWindow(event) {
+  // Desktop browsers can dock a popup window on the right; mobile keeps a normal tab.
+  if (!window.matchMedia("(min-width: 760px) and (pointer: fine)").matches) return;
+  const availLeft = screen.availLeft || 0;
+  const availTop = screen.availTop || 0;
+  const padWidth = Math.min(390, Math.max(320, Math.floor(screen.availWidth * 0.28)));
+  const padHeight = Math.min(720, Math.max(520, screen.availHeight - 60));
+  const padLeft = availLeft + Math.max(0, screen.availWidth - padWidth - 16);
+  const padTop = availTop + Math.max(0, Math.round((screen.availHeight - padHeight) / 2));
+  const features = `popup=yes,width=${padWidth},height=${padHeight},left=${padLeft},top=${padTop}`;
+  const padWindow = window.open(event.currentTarget.href, "sleighsync-controller", features);
+  if (padWindow) {
+    event.preventDefault();
+    padWindow.focus();
+  }
+}
+
 blockColors.p = "#ffb187";
 blockColors.m = "#36e3b4";
 drawWinter();
@@ -421,4 +438,5 @@ if (!isController) {
   drawSleigh(document.getElementById("hero").getContext("2d"), 160, 52, 2);
   document.getElementById("start").onclick = startGame;
   document.getElementById("restart").onclick = startGame;
+  document.getElementById("open-controller").addEventListener("click", openControllerWindow);
 }
