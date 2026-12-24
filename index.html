@@ -9,6 +9,7 @@
 </head>
 <body>
   <canvas id="scenery" aria-hidden="true"></canvas>
+  <div class="fairy-wire sky-wire" aria-hidden="true"></div>
 
   <header class="topbar">
     <div class="brand">
@@ -27,7 +28,11 @@
   <main>
     <!-- SCREEN 1A: LANDING -->
     <section id="landing" class="glass-panel hero-card">
-      <canvas id="hero" width="440" height="130" aria-hidden="true"></canvas>
+      <div class="fairy-wire" aria-hidden="true"></div>
+      <div class="snow-window">
+        <canvas id="hero" width="1280" height="512" aria-hidden="true"></canvas>
+        <button type="button" id="intro-toggle" aria-controls="hero" hidden>Skip intro</button>
+      </div>
       <div class="edition">Reindeer Hill Climb</div>
       <h1>Sleigh<span>Sync</span></h1>
       <p class="subtitle">Ride Santa's sleigh with Rudolph, climb snowy peaks, land flips &amp; fire Reindeer Turbo.</p>
@@ -121,10 +126,13 @@
         <canvas id="board" width="960" height="540"
           aria-label="SleighSync Reindeer Hill Climb canvas. Use Brake, Gas, and Turbo controls."></canvas>
 
-        <div id="over" class="glass-overlay" hidden>
+        <div id="over" class="glass-overlay" role="dialog" aria-labelledby="over-title"
+             aria-describedby="over-reason" data-result="down" hidden>
+          <canvas id="delivery-sparks" width="960" height="540" aria-hidden="true" hidden></canvas>
           <div class="over-card glass-panel">
+            <div class="fairy-wire" aria-hidden="true"></div>
             <div id="over-reason" class="over-badge">Run Complete</div>
-            <h2>Sleigh Down!</h2>
+            <h2 id="over-title">Sleigh Down!</h2>
             <div class="over-stats">
               <div><span>Distance</span><strong id="over-distance">0 m</strong></div>
               <div><span>Best</span><strong id="over-best">0 m</strong></div>
@@ -142,6 +150,7 @@
 
     <!-- SCREEN 2: SMART CONTROLLER DASHBOARD (?mode=controller) -->
     <section id="controller" class="glass-panel controller-shell" hidden>
+      <div class="fairy-wire" aria-hidden="true"></div>
       <div class="edition">SleighSync</div>
       <h2>Smart Controller</h2>
 
@@ -185,6 +194,7 @@
           </div>
         </div>
 
+        <canvas id="pad-radar" width="720" height="112" aria-hidden="true"></canvas>
         <div id="pad-alert" class="radar-alert" data-tone="clear">Trail clear — ready to climb</div>
 
         <div class="pad-actions">
