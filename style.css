@@ -1027,7 +1027,7 @@ main {
 #pad-radar {
   width: 100%;
   height: auto;
-  aspect-ratio: 720 / 112;
+  aspect-ratio: 720 / 132;
   border-radius: 11px;
   border: 1px solid #65d8ee55;
   background:
@@ -1142,4 +1142,285 @@ main {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .fairy-wire i { opacity: .9; }
   #intro-toggle { display: none; }
+}
+
+/* Instruments remain pinned while the world moves. */
+.race-strip {
+  position: absolute;
+  inset: 8px 8px auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+  font: 700 clamp(10px, 1.4vw, 14px)/1.2 system-ui, sans-serif;
+}
+.race-strip > * {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #04132bda;
+  color: white;
+}
+#race-time { margin-left: auto; color: #ffdf89; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#pause { pointer-events: auto; cursor: pointer; border: 1px solid #b8e9ff70; font: inherit; min-height: 38px; }
+#paused {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #03112cbd;
+}
+#paused h2 { margin: 0; }
+#paused button::after, #over button::after { animation: none; }
+.pad-actions { flex-wrap: wrap; gap: 10px; }
+#over .over-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#over .over-stats div { padding: 6px 2px; }
+#over .over-stats strong { font-size: clamp(13px, 3vw, 16px); }
+#over .over-stats span { font-size: 10px; }
+#over button { width: 100%; min-height: 44px; }
+@media (max-width: 480px) {
+  .race-strip { inset: 4px 4px auto; gap: 4px; }
+  .race-strip > * { padding: 5px 6px; }
+}
+
+/* ---------- STAGE TIMER, SOLO ABILITY CHIPS & TAB 2 CO-PILOT DECK ---------- */
+.time-card { flex: 0.9; }
+.time-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(6, 16, 40, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font: 700 12px/1 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.time-pill strong { color: #fff; }
+
+.radar-alert[data-tone="ice"] {
+  border-color: rgba(145, 245, 255, 0.8);
+  background: rgba(11, 56, 86, 0.78);
+  color: #bdf8ff;
+}
+.radar-alert[data-tone="magnet"] {
+  border-color: rgba(255, 217, 102, 0.85);
+  background: rgba(74, 52, 10, 0.76);
+  color: #ffe89b;
+}
+
+/* Tab 1 Solo Ability Chips (overlay bottom corners of .stage-wrap) */
+.solo-abilities {
+  position: absolute;
+  inset: auto 10px 10px;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.ability-chip {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(173, 224, 255, 0.34);
+  background: rgba(7, 18, 44, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text-dim);
+  font: 800 11px/1 ui-monospace, monospace;
+  cursor: pointer;
+  transition: transform 100ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+.ability-chip:active { transform: scale(0.96); }
+.ability-chip .chip-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--charge, 0) * 100%);
+  z-index: -1;
+  transition: width 80ms linear;
+}
+.chip-magnet .chip-fill {
+  background: linear-gradient(90deg, rgba(255, 193, 61, 0.22), rgba(255, 227, 117, 0.42));
+}
+.chip-stabilize .chip-fill {
+  background: linear-gradient(90deg, rgba(79, 224, 255, 0.18), rgba(111, 255, 210, 0.34));
+}
+.chip-key {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 10px;
+}
+.chip-state { color: #fff; font-variant-numeric: tabular-nums; }
+
+.chip-magnet[data-ready="true"] {
+  border-color: rgba(255, 217, 102, 0.85);
+  color: #ffe99e;
+  box-shadow: 0 0 16px rgba(255, 217, 102, 0.4);
+}
+.chip-magnet[data-active="true"] {
+  border-color: #fff1a8;
+  color: #fff;
+  box-shadow: 0 0 22px rgba(255, 217, 102, 0.72);
+}
+.chip-stabilize[data-ready="true"] {
+  border-color: rgba(111, 255, 210, 0.7);
+  color: #d6fff2;
+}
+.chip-stabilize[data-alert="true"] {
+  border-color: #ff617b;
+  background: rgba(115, 16, 38, 0.9);
+  color: #ffe7a3;
+  box-shadow: 0 0 22px rgba(255, 72, 102, 0.78);
+  animation: stabilize-flash 0.46s ease-in-out infinite alternate;
+}
+
+/* Tab 2 Exclusive Co-Pilot Deck */
+.copilot-deck {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.copilot-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  gap: 4px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(164, 218, 255, 0.28);
+  background: linear-gradient(180deg, rgba(16, 38, 82, 0.86), rgba(8, 20, 48, 0.92));
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 95ms cubic-bezier(0.22, 1.5, 0.36, 1), border-color 140ms ease, box-shadow 140ms ease, filter 120ms ease;
+}
+.copilot-btn:active { transform: translateY(2px) scale(0.985); }
+
+.copilot-progress {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform-origin: left center;
+  transform: scaleX(var(--charge, 0));
+  transition: transform 80ms linear;
+}
+.copilot-magnet .copilot-progress {
+  background: linear-gradient(90deg, rgba(240, 152, 25, 0.24), rgba(255, 222, 102, 0.45));
+}
+.copilot-stabilize .copilot-progress {
+  background: linear-gradient(90deg, rgba(38, 178, 255, 0.22), rgba(111, 255, 210, 0.38));
+}
+
+.copilot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.copilot-badge {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  font: 700 9.5px/1.1 ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.copilot-status {
+  font: 800 11px/1 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.copilot-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.copilot-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--sky);
+}
+.copilot-magnet .copilot-icon { color: var(--gold); }
+.copilot-title {
+  font: 900 13px/1.1 system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+.copilot-sub {
+  font: 600 10.5px/1.15 ui-monospace, monospace;
+  color: rgba(182, 216, 248, 0.8);
+}
+
+/* Ready / Active / Emergency States */
+.copilot-magnet[data-ready="true"] {
+  border-color: var(--gold);
+  box-shadow: 0 0 22px rgba(255, 217, 102, 0.42), inset 0 1px 0 rgba(255, 247, 190, 0.4);
+  animation: copilot-ready 1.15s ease-in-out infinite;
+}
+.copilot-magnet[data-active="true"] {
+  border-color: #fff1a8;
+  background: linear-gradient(180deg, rgba(110, 74, 14, 0.9), rgba(60, 38, 8, 0.95));
+  box-shadow: 0 0 26px rgba(255, 217, 102, 0.7);
+}
+
+.copilot-stabilize[data-ready="true"] {
+  border-color: rgba(111, 255, 210, 0.72);
+  box-shadow: 0 0 16px rgba(111, 255, 210, 0.28);
+}
+.copilot-stabilize[data-alert="true"] {
+  border-color: #ff4564;
+  background: linear-gradient(180deg, rgba(168, 28, 52, 0.95), rgba(92, 14, 32, 0.98));
+  box-shadow: 0 0 28px rgba(255, 69, 100, 0.85), inset 0 0 16px rgba(255, 196, 86, 0.4);
+  animation: stabilize-flash 0.42s ease-in-out infinite alternate;
+}
+.copilot-stabilize[data-alert="true"] .copilot-title,
+.copilot-stabilize[data-alert="true"] .copilot-status {
+  color: #ffe38e;
+}
+.copilot-stabilize[data-alert="true"] .copilot-icon {
+  color: #ffd966;
+}
+
+@keyframes copilot-ready {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.16); }
+}
+
+@keyframes stabilize-flash {
+  0% {
+    transform: scale(1);
+    border-color: #ffb84d;
+    box-shadow: 0 0 16px rgba(255, 184, 77, 0.7);
+  }
+  100% {
+    transform: scale(1.025);
+    border-color: #ff3b5c;
+    box-shadow: 0 0 28px rgba(255, 59, 92, 0.95);
+  }
+}
+
+@media (max-width: 540px) {
+  .solo-abilities { inset: auto 6px 6px; }
+  .ability-chip { height: 28px; padding: 0 8px; font-size: 10px; gap: 5px; }
+  .copilot-btn { padding: 7px 8px; gap: 3px; }
+  .copilot-title { font-size: 12px; }
+  .copilot-sub { font-size: 9.5px; }
 }

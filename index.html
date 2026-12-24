@@ -52,7 +52,7 @@
         Room code <strong id="room-code">----</strong>
       </p>
       <p class="controls-hint">
-        Drive: <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> · Turbo: <kbd>Space</kbd>
+        Drive: <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> · Turbo: <kbd>Space</kbd> · Magnet: <kbd>M</kbd> · Stabilize: <kbd>W</kbd>/<kbd>↑</kbd> · Pause: <kbd>P</kbd>/<kbd>Esc</kbd>
       </p>
     </section>
 
@@ -64,6 +64,11 @@
             <span class="hud-label">Distance</span>
             <strong id="hud-distance" class="hud-value">0 m</strong>
             <small class="hud-sub">Best <span id="hud-best">0 m</span></small>
+          </div>
+          <div class="hud-card time-card">
+            <span class="hud-label">Stage Time</span>
+            <strong id="hud-time" class="hud-value">0:00.0</strong>
+            <small class="hud-sub">Best <span id="hud-best-time">--:--.-</span></small>
           </div>
           <div class="hud-card">
             <span class="hud-label">Score</span>
@@ -124,7 +129,35 @@
 
       <div class="stage-wrap">
         <canvas id="board" width="960" height="540"
-          aria-label="SleighSync Reindeer Hill Climb canvas. Use Brake, Gas, and Turbo controls."></canvas>
+          aria-label="SleighSync Reindeer Hill Climb canvas. Use Brake, Gas, Turbo, Magnet, and Stabilize controls."></canvas>
+
+        <div id="solo-abilities" class="solo-abilities" aria-label="Co-Pilot Abilities">
+          <button id="solo-magnet" type="button" class="ability-chip chip-magnet" data-ready="false" data-active="false"
+            aria-label="Elf Gift Magnet (M)">
+            <span class="chip-fill" aria-hidden="true"></span>
+            <span class="chip-key">M</span>
+            <span class="chip-name">MAGNET</span>
+            <strong id="solo-magnet-state" class="chip-state">0%</strong>
+          </button>
+
+          <button id="solo-stabilize" type="button" class="ability-chip chip-stabilize" data-ready="true" data-alert="false"
+            aria-label="Rudolph Gyro-Stabilizer (W or Up Arrow)">
+            <span class="chip-fill" aria-hidden="true"></span>
+            <span class="chip-key">W / ↑</span>
+            <span class="chip-name">STABILIZE</span>
+            <strong id="solo-stabilize-state" class="chip-state">READY</strong>
+          </button>
+        </div>
+
+        <div class="race-strip">
+          <span id="stage-name"></span>
+          <span id="race-time" role="timer"></span>
+          <button type="button" id="pause" aria-keyshortcuts="P Escape">Pause</button>
+        </div>
+        <div id="paused" role="dialog" aria-labelledby="pause-heading" hidden>
+          <h2 id="pause-heading">Paused</h2>
+          <button type="button" id="resume" class="btn-primary">Resume</button>
+        </div>
 
         <div id="over" class="glass-overlay" role="dialog" aria-labelledby="over-title"
              aria-describedby="over-reason" data-result="down" hidden>
@@ -134,15 +167,15 @@
             <div id="over-reason" class="over-badge">Run Complete</div>
             <h2 id="over-title">Sleigh Down!</h2>
             <div class="over-stats">
+              <div><span>Run time</span><strong id="over-time"></strong></div>
+              <div><span>Best time</span><strong id="over-pb"></strong></div>
               <div><span>Distance</span><strong id="over-distance">0 m</strong></div>
               <div><span>Best</span><strong id="over-best">0 m</strong></div>
               <div><span>Score</span><strong id="over-coins">0</strong></div>
               <div><span>Flips</span><strong id="over-flips">0</strong></div>
             </div>
-            <button id="restart" type="button" class="btn-primary">
-              <span class="icon-play" aria-hidden="true"></span>
-              <span>Play Again</span>
-            </button>
+            <button id="next" type="button" class="btn-primary" hidden></button>
+            <button id="restart" type="button" class="btn-secondary">Replay Stage</button>
           </div>
         </div>
       </div>
@@ -168,6 +201,7 @@
       <div id="pad-hud" hidden>
         <div class="pad-top-row">
           <span id="pad-state" class="pad-state-pill">Connected · Ready</span>
+          <span class="time-pill">Time <strong id="pad-time">0:00.0</strong></span>
           <span class="ping-pill">Sync <strong id="pad-ping">-- ms</strong></span>
         </div>
 
@@ -194,10 +228,49 @@
           </div>
         </div>
 
-        <canvas id="pad-radar" width="720" height="112" aria-hidden="true"></canvas>
+        <canvas id="pad-radar" width="720" height="132" aria-hidden="true"></canvas>
         <div id="pad-alert" class="radar-alert" data-tone="clear">Trail clear — ready to climb</div>
 
+        <div class="copilot-deck" role="group" aria-label="Co-Pilot Tactical Abilities">
+          <button id="pad-magnet" type="button" class="copilot-btn copilot-magnet"
+            data-ready="false" data-active="false" aria-label="Activate Elf Gift Magnet">
+            <span class="copilot-progress" aria-hidden="true"></span>
+            <span class="copilot-head">
+              <span class="copilot-badge">CO-OP · M</span>
+              <strong id="pad-magnet-state" class="copilot-status">0%</strong>
+            </span>
+            <span class="copilot-main">
+              <svg class="copilot-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 4v7a5 5 0 0 0 10 0V4h-3v7a2 2 0 0 1-4 0V4H7z" fill="currentColor"/>
+                <path d="M7 4h3v2.5H7zM14 4h3v2.5h-3z" fill="#fff7cc"/>
+              </svg>
+              <span class="copilot-title">Elf Gift Magnet</span>
+            </span>
+            <span id="pad-magnet-sub" class="copilot-sub">3 gifts or 150m to charge</span>
+          </button>
+
+          <button id="pad-stabilize" type="button" class="copilot-btn copilot-stabilize"
+            data-ready="true" data-alert="false" aria-label="Fire Rudolph Gyro-Stabilizer">
+            <span class="copilot-progress" aria-hidden="true"></span>
+            <span class="copilot-head">
+              <span class="copilot-badge">GYRO · W/↑</span>
+              <strong id="pad-stabilize-state" class="copilot-status">READY</strong>
+            </span>
+            <span class="copilot-main">
+              <svg class="copilot-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4l3 4h-2v8h2l-3 4-3-4h2V8H9l3-4z" fill="currentColor"/>
+                <path d="M3 12h5M16 12h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+              <span id="pad-stabilize-title" class="copilot-title">Gyro-Stabilizer</span>
+            </span>
+            <span id="pad-stabilize-sub" class="copilot-sub">Airborne auto-level · 7s</span>
+          </button>
+        </div>
+
+        <div id="pad-clock" class="tele-sub" hidden></div>
         <div class="pad-actions">
+          <button id="pad-pause" type="button" class="btn-secondary" hidden>Pause</button>
+          <button id="pad-next" type="button" class="btn-primary" hidden></button>
           <button id="pad-action" type="button" class="btn-primary">Start Climb</button>
         </div>
       </div>
