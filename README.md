@@ -64,7 +64,7 @@ flowchart TD
     G --> H
     D --> H
     H --> I{"How did the run end?"}
-    I -->|Finish or timeout| J["Review score, XP and coins"]
+    I -->|Finish or timeout| J["Review score and personal best"]
     I -->|Crash or stall| J
     J --> K["Check records and achievements"]
     K -->|Play again| H
@@ -107,13 +107,12 @@ The two-window controls are available for Climber and Gift Catcher. Snowball Pop
 
 | Screen | Player question | Implementation |
 | --- | --- | --- |
-| Home | What can I play today? | [Hub](./script.js#L2314-L2439) builds the game cards, profile and daily challenge. |
-| Game | What do I do next? | [Host](./script.js#L1878-L1928) shows instructions, the active play surface, controls and live counters. |
-| Remote | Did my input reach the race? | [Pair](./script.js#L2133-L2148) displays speed, fuel, gifts, score and game status from the other window. |
-| Results | Why did I earn this score? | [Results](./script.js#L1929-L1957) combines game-specific statistics with rewards and personal records. |
-| Leaderboard | How does the run compare? | [Leaderboard](./script.js#L1738-L1788) keeps up to 20 local entries per game and shows the top 10 for the selected filter. |
+| Home | What can I play today? | [Hub](./script.js#L2223-L2329) shows the game cards and your best score for each game. |
+| Game | What do I do next? | [Host](./script.js#L1790-L1840) shows instructions, the active play surface, controls and live counters. |
+| Remote | Did my input reach the race? | [Pair](./script.js#L2042-L2057) displays speed, fuel, gifts, score and game status from the other window. |
+| Results | Why did I earn this score? | [Results](./script.js#L1841-L1867) combines game-specific statistics with your personal best. |
 | Achievements | What should I attempt next? | [Eight badges](./script.js#L1657-L1666) include First Flight for reaching the workshop and Christmas Legend for playing all four games. |
-| Settings | Can I reduce movement or sound? | [Settings](./index.html#L154-L165) offers volume controls and reduced motion, which removes shake and falling snow. |
+| Settings | Can I reduce movement or sound? | [Settings](./index.html#L110-L125) offers volume controls and reduced motion, which removes shake and falling snow. |
 
 ## Architecture
 
@@ -127,10 +126,10 @@ flowchart TB
         Input --> Host["Host · frame loop and run state"]
         Host --> Games["Climber · Catcher · Snowball · Memory"]
         Games --> View["Canvas, cards and audio"]
-        Games --> Results["Score and rewards"]
+        Games --> Results["Score and badges"]
         Host -->|Telemetry| Bus
     end
-    Results --> Profile[("Local profile and leaderboard")]
+    Results --> Profile[("Local records and achievements")]
     classDef primary fill:#102b50,stroke:#102b50,color:#fff
     classDef accent fill:#d8f5ee,stroke:#14836d,color:#07493d
     class Remote,Host,Profile primary
@@ -143,12 +142,12 @@ flowchart TB
 | --- | --- | --- |
 | HTML5 and CSS | Navigation, responsive controls, the ornament logo, animations and reduced motion | [Page structure](./index.html) · [Styles](./style.css) |
 | Vanilla JavaScript | One game host manages start, pause, restart and results for four separate games | [Climber](./script.js#L857) · [Catcher](./script.js#L1248) · [Snowball](./script.js#L1384) · [Memory](./script.js#L1567) |
-| Canvas 2D and DOM buttons | Draws terrain, characters and particles. Memory uses focusable cards for keyboard play. | [Game surfaces](./script.js#L1878-L1895) |
-| requestAnimationFrame | Schedules drawing with the browser. The game caps canvas pixel density at 2× to limit rendering work. | [Canvas sizing](./script.js#L1793-L1800) · [Frame loop](./script.js#L1832-L1850) |
-| Keyboard and Pointer Events | Maps keys, mouse and touch to game actions | [Input](./script.js#L818-L842) · [Controls](./script.js#L2638-L2685) |
+| Canvas 2D and DOM buttons | Draws terrain, characters and particles. Memory uses focusable cards for keyboard play. | [Game surfaces](./script.js#L1790-L1807) |
+| requestAnimationFrame | Schedules drawing with the browser. The game caps canvas pixel density at 2× to limit rendering work. | [Canvas sizing](./script.js#L1705-L1712) · [Frame loop](./script.js#L1744-L1762) |
+| Keyboard and Pointer Events | Maps keys, mouse and touch to game actions | [Input](./script.js#L818-L842) · [Controls](./script.js#L2528-L2569) |
 | BroadcastChannel and storage events | Carries commands and live readings between windows, with a fallback when the channel is unavailable | [Sync](./script.js#L154-L210) |
 | Web Audio API | Generates sound effects and engine feedback in the browser | [Sound](./script.js#L214-L318) |
-| localStorage and sessionStorage | Saves scores and preferences locally and remembers the room for the tab | [Profile](./script.js#L72-L147) · [Room](./script.js#L2208-L2221) |
+| localStorage and sessionStorage | Saves scores and preferences locally and remembers the room for the tab | [Profile](./script.js#L72-L147) · [Room](./script.js#L2117-L2130) |
 | Vercel | Serves the same three static files that run locally | [Live arcade](https://merry-chrismass-chi.vercel.app/) |
 
 ### What happens when a player presses Gas?
@@ -179,12 +178,12 @@ sequenceDiagram
     end
 ```
 
-1. [Pair](./script.js#L2099-L2121) sends the held buttons immediately and repeats them every 200 ms while pressed. [Sync](./script.js#L154-L210) routes messages by room.
+1. [Pair](./script.js#L2008-L2030) sends the held buttons immediately and repeats them every 200 ms while pressed. [Sync](./script.js#L154-L210) routes messages by room.
 2. [Input](./script.js#L818-L842) combines local and remote controls. If messages stop for more than 700 ms, it clears the remote pedals so a closed window cannot leave the accelerator stuck.
-3. [Host](./script.js#L1832-L1850) limits elapsed time to 50 ms per frame. [Climber](./script.js#L1066-L1076) divides that time into 1/120-second physics steps. Smaller steps keep the suspension stable when rendering slows down.
+3. [Host](./script.js#L1744-L1762) limits elapsed time to 50 ms per frame. [Climber](./script.js#L1066-L1076) divides that time into 1/120-second physics steps. Smaller steps keep the suspension stable when rendering slows down.
 4. [Wheel contact](./script.js#L896-L951) determines how the springs push back against the slope. Unequal forces rotate the sleigh. [The dashboard](./script.js#L1049-L1054) converts speed from pixels per second to km/h using 24 pixels per metre.
 
-**Why can the gauges differ briefly?** The game redraws every frame. Its [regular remote updates](./script.js#L1844-L1849) are spaced roughly 120 ms apart on BroadcastChannel or 500 ms on the storage fallback. The game rounds fuel up for its own display and to the nearest integer for the remote. At 72.2 units the two displays can legitimately show 73% and 72%.
+**Why can the gauges differ briefly?** The game redraws every frame. Its [regular remote updates](./script.js#L1756-L1761) are spaced roughly 120 ms apart on BroadcastChannel or 500 ms on the storage fallback. The game rounds fuel up for its own display and to the nearest integer for the remote. At 72.2 units the two displays can legitimately show 73% and 72%.
 
 ### From Start to Play again
 
@@ -201,13 +200,13 @@ stateDiagram-v2
     Over --> [*] : Return to arcade
 ```
 
-[Host.finish](./script.js#L1929-L1938) checks the run identifier before accepting a result. A delayed callback from an old game cannot finish a new one. [Rewards](./script.js#L1688-L1699) also remembers the last 40 rewarded run identifiers. This prevents the same result from paying out twice.
+[Host.finish](./script.js#L1841-L1850) checks the run identifier before accepting a result. A delayed callback from an old game cannot finish a new one. [Records.apply](./script.js#L1669-L1696) saves the best score for each game and checks which badges the run unlocked.
 
 ## Game physics
 
 ### Why use two clocks?
 
-The browser decides when it can draw another frame. The sleigh’s springs need short, consistent steps. The [frame loop](./script.js#L1832-L1850) measures elapsed seconds and caps a single update at 0.05 seconds. The [Climber loop](./script.js#L1066-L1071) saves any fraction too small for a full step.
+The browser decides when it can draw another frame. The sleigh’s springs need short, consistent steps. The [frame loop](./script.js#L1744-L1762) measures elapsed seconds and caps a single update at 0.05 seconds. The [Climber loop](./script.js#L1066-L1071) saves any fraction too small for a full step.
 
 ```js
 accumulator += dt;
@@ -286,19 +285,13 @@ The [card handler](./script.js#L1594-L1620) starts the clock on the first flip a
 The [final score](./script.js#L1622-L1630) starts at 2,000. Each second costs 10 points and every move beyond the minimum eight costs 45. A 30-second game completed in 12 moves earns **1,520 points**. The score cannot drop below 100.
 
 <details>
-<summary>How a result becomes XP, coins, records and daily progress</summary>
+<summary>How personal bests and badges work</summary>
 
-For the 1,000-point Climber example, assume the run ends with four gifts and the player already has the flip badge.
+The game cards show your best score for each challenge. A run worth 1,000 points replaces a previous best of 900. A later 750-point run leaves that record intact. Ornament Memory also tracks your fastest winning time separately.
 
-| Reward | Calculation | Result |
-| --- | --- | ---: |
-| Base XP | 20 plus one per 20 points, with the score contribution capped at 150 | 70 XP |
-| Base coins | One per 50 points plus four gifts | 24 coins |
-| Beat an existing personal best | Added only if a previous positive record existed | +50 XP |
-| Unlock a new achievement | Applied once per new badge | +75 XP and 20 coins |
-| Complete the daily goal | Applied once for that day | +100 XP and 50 coins |
+[Records.apply](./script.js#L1669-L1696) checks eight achievements. Collect 25 gifts across Climber and Gift Catcher for Gift Master, or finish a game in each of the four modes for Christmas Legend.
 
-[Daily challenges](./script.js#L1668-L1687) count progress in two ways. Making ten memory matches can span multiple rounds. Scoring 500 in Gift Catcher requires one qualifying run. [Rewards.apply](./script.js#L1689-L1734) records progress before the results panel appears.
+Select your nickname in the header to edit it in **Settings**. Changing it keeps the same browser records. **Reset progress** clears best scores and achievements while keeping your nickname.
 
 </details>
 
@@ -318,10 +311,10 @@ git ls-files
 
 | File | Source size | Responsibility |
 | --- | ---: | --- |
-| [index.html](./index.html) | 11,699 bytes | Views, accessibility labels and control elements |
-| [style.css](./style.css) | 29,274 bytes | Layout, responsive rules and animation |
-| [script.js](./script.js) | 134,010 bytes | Game logic, artwork, audio, controls and storage |
-| **Total** | **174,983 bytes** | Uncompressed source |
+| [index.html](./index.html) | 9,352 bytes | Views, accessibility labels and control elements |
+| [style.css](./style.css) | 26,940 bytes | Layout, responsive rules and animation |
+| [script.js](./script.js) | 127,389 bytes | Game logic, artwork, audio, controls and storage |
+| **Total** | **163,681 bytes** | Uncompressed source |
 
 <details>
 <summary>Deployment and troubleshooting</summary>
@@ -350,23 +343,23 @@ git ls-files
 | `telemetry` | Game → remote | Return score, speed, fuel, gifts and status. |
 | `bye` | Either direction | Signal that a window is leaving or changing rooms. |
 
-**Held actions and commands behave differently.** A repeated pedal state keeps Gas held. A repeated Pause command would toggle the game again. The [command handler](./script.js#L2088-L2098) checks whether the player is at the hub, ready, paused or finished before acting on Start.
+**Held actions and commands behave differently.** A repeated pedal state keeps Gas held. A repeated Pause command would toggle the game again. The [command handler](./script.js#L1997-L2007) checks whether the player is at the hub, ready, paused or finished before acting on Start.
 
-**Two different timeouts protect play.** [Input](./script.js#L818-L841) clears stale pedals after 700 ms. The [connection check](./script.js#L2193-L2221) marks a peer offline after more than 3.5 seconds of silence, checked once per second. This gives the remote time to reconnect without leaving the sleigh accelerating.
+**Two different timeouts protect play.** [Input](./script.js#L818-L841) clears stale pedals after 700 ms. The [connection check](./script.js#L2102-L2130) marks a peer offline after more than 3.5 seconds of silence, checked once per second. This gives the remote time to reconnect without leaving the sleigh accelerating.
 
 ## Reproduce the results
 
-The three source files total **174,983 bytes** before compression. The checks below used desktop Brave with Playwright for browser automation. Playwright was used only for testing.
+The three source files total **163,681 bytes** before compression. The checks below used desktop Brave with Playwright for browser automation. Playwright was used only for testing.
 
 | Check | How to repeat it | Observed result |
 | --- | --- | --- |
 | Direct launch | Open the local HTML and start and pause each game | All four opened and paused |
 | Two-way control | Pair the hosted remote, accelerate and pause | Speed reached 77 km/h and the remote showed the paused state |
-| Fallback | Run with BroadcastChannel disabled and repeat the drive | Storage events carried input and returned updated readings |
+| Fallback (before the dashboard cleanup) | Run with BroadcastChannel disabled and repeat the drive | Storage events carried input and returned updated readings |
 | Touch and replay | Use a 390 × 844 touch viewport, drive and restart. Complete Memory and select **Play again**. | Race counters reset. The board reset to 16 cards. |
-| Rendering | Emulate 360 × 640 at 2× pixel density and 4× CPU slowdown. Sample 240 animation intervals while driving. | Average of 60 animation callbacks per second. The 95th percentile interval was 16.8 ms. |
+| Rendering (before the dashboard cleanup) | Emulate 360 × 640 at 2× pixel density and 4× CPU slowdown. Sample 240 animation intervals while driving. | Average of 60 animation callbacks per second. The 95th percentile interval was 16.8 ms. |
 
-**Test limits.** These timings measure browser callbacks on an emulated viewport. Physical Android and iPhone performance remains unverified. At 320 × 568 the Gas button can extend below the fold. At 844 × 390 the top of the race can start outside the viewport. Use portrait mode or scroll to bring the controls into view.
+**Test limits.** Layout observations below also predate the dashboard cleanup. These timings measure browser callbacks on an emulated viewport. Physical Android and iPhone performance remains unverified. At 320 × 568 the Gas button can extend below the fold. At 844 × 390 the top of the race can start outside the viewport. Use portrait mode or scroll to bring the controls into view.
 
 **Check the source locally.** Run these optional checks from the game folder with Node.js and a shell. The game itself runs in the browser.
 
@@ -405,7 +398,7 @@ The 95th percentile is the interval at or below which 95% of the samples fell. R
 
 ## Questions for the team
 
-**Why does only one window calculate physics?** Separate simulations could generate different hills or disagree about a landing. A single game window owns movement, pickups and rewards. The controller only needs the latest readings.
+**Why does only one window calculate physics?** Separate simulations could generate different hills or disagree about a landing. A single game window owns movement, pickups and records. The controller only needs the latest readings.
 
 **What happens if two people press Gas?** [Input.state](./script.js#L818-L841) combines the sources with logical OR. Releasing one pedal leaves the other active. Pressing both does not double the engine force.
 
@@ -425,7 +418,7 @@ The browser checks establish that the two windows exchange controls and readings
 - **Two-screen play.** Alternate which mode players try first. Compare pairing time, successful finishes and fuel remaining over several runs because terrain varies.
 - **Phone layout.** Repeat on physical Android and iPhone browsers in both orientations. Check that the full race and all three pedals are accessible before measuring longer sessions.
 
-[Play the arcade](https://merry-chrismass-chi.vercel.app/) · [Race demo](https://merry-chrismass-chi.vercel.app/?mode=game) · [Game files](https://github.com/Sambhav-17/merry-chrismass/tree/main) · [Controller code](./script.js#L2002-L2221)
+[Play the arcade](https://merry-chrismass-chi.vercel.app/) · [Race demo](https://merry-chrismass-chi.vercel.app/?mode=game) · [Game files](https://github.com/Sambhav-17/merry-chrismass/tree/main) · [Controller code](./script.js#L1911-L2130)
 
 ## Team and attribution
 

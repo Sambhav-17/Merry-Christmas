@@ -5,8 +5,8 @@
    Modules:
     1. Configuration and utilities      8. Snowball Pop
     2. Storage and player profile       9. Ornament Memory
-    3. Two-screen sync                 10. XP, achievements, rewards
-    4. Page transitions                11. Leaderboard
+    3. Two-screen sync                 10. Achievements
+    4. Page transitions                11. Personal bests
     5. Web Audio synth                 12. Hub UI and game host
     6. North Pole Climber              13. Settings and accessibility
     7. Gift Catcher
@@ -98,22 +98,24 @@ const num = (v, d = 0) => (Number.isFinite(v) && v >= 0 ? v : d);
 const Profile = (() => {
   const KEY = 'npa.profile.v1';
   const blank = () => ({
-    name: 'Elf ' + Math.floor(rand(100, 999)), xp: 0, coins: 0, played: 0,
+    name: 'Elf ' + Math.floor(rand(100, 999)),
     games: {}, best: { climber: 0, catcher: 0, snowball: 0, memory: 0 }, bestTime: 0,
-    totalGifts: 0, achievements: {}, daily: { date: '', progress: 0, done: false }, rewarded: []
+    totalGifts: 0, achievements: {}
   });
   /** Merge saved data over defaults and reject bad types. */
   const load = () => {
     const base = blank();
     const saved = Store.get(KEY, null);
     if (!saved || typeof saved !== 'object') { Store.set(KEY, base); return base; }
-    const p = Object.assign(base, saved);
+    // Read only current fields so earlier profiles retain their scores and badges.
+    const p = base;
+    for (const key of Object.keys(base)) {
+      if (Object.prototype.hasOwnProperty.call(saved, key)) p[key] = saved[key];
+    }
     p.name = cleanName(p.name) || 'Elf';
-    ['xp', 'coins', 'played', 'totalGifts', 'bestTime'].forEach(k => { p[k] = num(p[k]); });
+    ['totalGifts', 'bestTime'].forEach(k => { p[k] = num(p[k]); });
     p.best = Object.assign({ climber: 0, catcher: 0, snowball: 0, memory: 0 }, p.best);
     p.games = p.games || {}; p.achievements = p.achievements || {};
-    p.rewarded = Array.isArray(p.rewarded) ? p.rewarded : [];
-    p.daily = p.daily || { date: '', progress: 0, done: false };
     return p;
   };
   let data = load();
@@ -122,8 +124,6 @@ const Profile = (() => {
     save() { Store.set(KEY, data); },
     reload() { data = load(); },
     reset() { const name = data.name; data = blank(); data.name = name; this.save(); },
-    level(xp = data.xp) { return 1 + Math.floor(Math.sqrt(xp / 120)); },
-    levelFloor(level) { return 120 * (level - 1) * (level - 1); }
   };
 })();
 
@@ -1652,7 +1652,7 @@ function createMemory(api) {
 const FACTORIES = { climber: createClimber, catcher: createCatcher, snowball: createSnowball, memory: createMemory };
 
 /* ==========================================================================
-   10. XP, ACHIEVEMENTS AND REWARDS
+   10. ACHIEVEMENTS
    ========================================================================== */
 const ACHIEVEMENTS = [
   { id: 'flight', icon: '\uD83D\uDEF7', name: 'First Flight', text: 'Reach the workshop in North Pole Climber.' },
@@ -1665,41 +1665,16 @@ const ACHIEVEMENTS = [
   { id: 'sharp', icon: '\uD83C\uDFAF', name: 'Sharpshooter', text: '90% accuracy with 30 or more hits.' }
 ];
 
-const DAILIES = [
-  { game: 'catcher', text: 'Score 500 in Gift Catcher', goal: 500, mode: 'max', from: r => r.score },
-  { game: 'memory', text: 'Make 10 matches in Ornament Memory', goal: 10, mode: 'sum', from: r => r.matches },
-  { game: 'climber', text: 'Collect 15 gifts in North Pole Climber', goal: 15, mode: 'sum', from: r => r.gifts },
-  { game: 'snowball', text: 'Reach a 10-target streak in Snowball Pop', goal: 10, mode: 'max', from: r => r.streak },
-  { game: 'climber', text: 'Drive 400 m in one Climber run', goal: 400, mode: 'max', from: r => r.distance }
-];
-
-const Daily = {
-  /** The same date always picks the same challenge, no server needed. */
-  today() {
-    const key = todayKey();
-    const hash = [...key].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+/* 11. Personal bests and badge progress */
+const Records = {
+  // Host.finish accepts only the first result for the current run.
+  apply(game, result) {
     const p = Profile.data;
-    if (p.daily.date !== key) { p.daily = { date: key, progress: 0, done: false }; Profile.save(); }
-    return { ...DAILIES[hash % DAILIES.length], state: p.daily };
-  }
-};
-
-const Rewards = {
-  /** Apply one finished run. A run id can only be rewarded once. */
-  apply(runId, game, result) {
-    const p = Profile.data;
-    if (p.rewarded.includes(runId)) return null;
-    p.rewarded = [...p.rewarded, runId].slice(-40);
-
     const score = Math.max(0, Math.round(result.score || 0));
     const record = score > (p.best[game] || 0) && score > 0;
-    const hadRecord = (p.best[game] || 0) > 0;
-    let xp = 20 + Math.min(150, Math.floor(score / 20));
-    let coins = Math.floor(score / 50) + (result.gifts || 0);
-    if (record) { p.best[game] = score; if (hadRecord) xp += 50; }
+    if (record) p.best[game] = score;
     if (game === 'memory' && result.win && (!p.bestTime || result.time < p.bestTime)) p.bestTime = result.time;
 
-    p.played++;
     p.games[game] = (p.games[game] || 0) + 1;
     p.totalGifts += (game === 'climber' || game === 'catcher') ? (result.gifts || 0) : 0;
 
@@ -1714,74 +1689,11 @@ const Rewards = {
       sharp: game === 'snowball' && result.accuracy >= 90 && result.hits >= 30
     };
     const unlocked = ACHIEVEMENTS.filter(a => !p.achievements[a.id] && checks[a.id]);
-    unlocked.forEach(a => { p.achievements[a.id] = todayKey(); xp += 75; coins += 20; });
-
-    const daily = Daily.today();
-    let dailyDone = false;
-    if (daily.game === game && !p.daily.done) {
-      const value = daily.from(result) || 0;
-      p.daily.progress = daily.mode === 'sum' ? p.daily.progress + value : Math.max(p.daily.progress, value);
-      if (p.daily.progress >= daily.goal) { p.daily.done = true; dailyDone = true; xp += 100; coins += 50; }
-    }
-
-    const before = Profile.level();
-    p.xp += xp; p.coins += coins;
+    unlocked.forEach(a => { p.achievements[a.id] = todayKey(); });
     Profile.save();
-    Leaderboard.add(game, score);
-    return { xp, coins, record: record && hadRecord, first: record && !hadRecord, unlocked, dailyDone, levelUp: Profile.level() > before ? Profile.level() : 0 };
+    return { record, unlocked };
   }
 };
-
-/* ==========================================================================
-   11. LEADERBOARD (local to this browser)
-   ========================================================================== */
-const Leaderboard = (() => {
-  const KEY = 'npa.board.v1';
-  let filter = 'all';
-  const read = () => {
-    const list = Store.get(KEY, []);
-    return Array.isArray(list) ? list.filter(e => e && GAMES[e.game] && Number.isFinite(e.score)) : [];
-  };
-  return {
-    add(game, score) {
-      if (score <= 0) return;
-      const p = Profile.data;
-      const list = read();
-      list.push({ name: p.name, game, score, xp: p.xp, badges: Object.keys(p.achievements).length, at: Date.now() });
-      // Keep the best 20 runs per game so storage stays small
-      const trimmed = GAME_IDS.flatMap(id => list.filter(e => e.game === id).sort((a, b) => b.score - a.score).slice(0, 20));
-      Store.set(KEY, trimmed);
-    },
-    clear() { Store.set(KEY, []); },
-    render() {
-      const tabs = $('#lbTabs');
-      if (!tabs.childElementCount) {
-        [['all', 'All games'], ...GAME_IDS.map(id => [id, GAMES[id].title])].forEach(([id, label]) => {
-          const b = el('button', '', label);
-          b.dataset.filter = id;
-          b.addEventListener('click', () => { filter = id; this.render(); });
-          tabs.append(b);
-        });
-      }
-      $$('button', tabs).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === filter)));
-      const p = Profile.data;
-      const rows = read().filter(e => filter === 'all' || e.game === filter).sort((a, b) => b.score - a.score || a.at - b.at).slice(0, 10);
-      const body = $('#lbBody');
-      body.textContent = '';
-      rows.forEach((e, i) => {
-        const mine = e.name === p.name;
-        const tr = el('tr', mine ? 'me' : '');
-        tr.style.setProperty('--i', i);
-        const rank = el('td'); rank.append(el('span', 'medal', i + 1));
-        const who = el('td', '', e.name); if (mine) who.append(el('span', 'you', 'You'));
-        tr.append(rank, who, el('td', '', GAMES[e.game].title), el('td', '', fmt(e.score)),
-          el('td', '', fmt(mine ? p.xp : e.xp || 0)), el('td', '', `${mine ? Object.keys(p.achievements).length : e.badges || 0} / ${ACHIEVEMENTS.length}`));
-        body.append(tr);
-      });
-      $('#lbEmpty').hidden = rows.length > 0;
-    }
-  };
-})();
 
 /* ==========================================================================
    12. HUB UI, GAME HOST AND HIGH SCORES
@@ -1931,7 +1843,7 @@ const Host = (() => {
     state = 'over';
     Input.release();
     const gameId = id;
-    const reward = Rewards.apply(run, gameId, result);   // rewarded immediately, shown after the action
+    const reward = Records.apply(gameId, result);
     Pair.telemetry();
     resultTimer = setTimeout(() => showResults(gameId, result, reward), gameId === 'climber' ? 1100 : 500);
     Hub.refresh();
@@ -1944,13 +1856,11 @@ const Host = (() => {
     nodes.push(big);
     const stats = el('dl', 'result-stats');
     result.stats.forEach(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); stats.append(d); });
-    nodes.push(stats, el('p', 'rewards', `+${reward.xp} XP and +${reward.coins} coins`));
-    if (reward.levelUp) nodes.push(el('p', 'gold', `Level up! You are now level ${reward.levelUp}.`));
+    nodes.push(stats, el('p', 'personal-best', 'Personal best: ' + fmt(Profile.data.best[gameId])));
     UI.modal({
       title: result.title, nodes, cls: result.win ? 'win' : 'lose',
       actions: [
         { label: 'Play again', cls: 'btn-primary', run: restart },
-        { label: 'Leaderboard', run: () => App.go('leaderboard', { quit: true }) },
         { label: 'Arcade hub', run: () => App.go('home', { quit: true }) }
       ],
       onClose: () => showOverlay('Run complete', null, [['Play again', 'btn-primary', restart], ['Arcade hub', 'btn-ghost', () => App.go('home', { quit: true })]])
@@ -1965,7 +1875,6 @@ const Host = (() => {
     requestAnimationFrame(tick);
     if (result.win || reward.record) { FX.confetti(); Sfx.play('victory'); } else { Sfx.play('gameover'); FX.snowBurst(innerWidth / 2, innerHeight * 0.3, 40); }
     reward.unlocked.forEach((a, i) => setTimeout(() => { UI.toast('Achievement unlocked', a.name, a.icon, 'ach-toast'); Sfx.play('unlock'); }, 700 + i * 600));
-    if (reward.dailyDone) setTimeout(() => UI.toast('Daily challenge complete', '+100 XP and +50 coins', '\u2B50', 'ach-toast'), 500);
   }
 
   // Pointer input on the canvas (catcher drag, snowball throw, intro skip)
@@ -2310,7 +2219,7 @@ const Globe = (() => {
   };
 })();
 
-/* ---------- Hub UI: cards, profile and daily challenge ---------- */
+/* ---------- Hub UI: cards, nickname and achievements ---------- */
 const Hub = (() => {
   /** Card artwork, drawn once on a canvas. */
   function art(canvas, id) {
@@ -2376,31 +2285,12 @@ const Hub = (() => {
 
   /** Update text in place; nothing is rebuilt. */
   function refresh() {
-    const p = Profile.data, level = Profile.level();
-    const floor = Profile.levelFloor(level), next = Profile.levelFloor(level + 1);
+    const p = Profile.data;
     const badges = ACHIEVEMENTS.filter(a => p.achievements[a.id]).length;
     $('#chipName').textContent = p.name;
     $('#chipAvatar').textContent = p.name.charAt(0).toUpperCase();
-    $('#chipLevel').textContent = `Level ${level}`;
     if (document.activeElement !== $('#nickname')) $('#nickname').value = p.name;
-    $('#pLevel').textContent = `Level ${level}`;
-    $('#pXpText').textContent = `${fmt(p.xp - floor)} / ${fmt(next - floor)} XP to level ${level + 1}`;
-    const pct = Math.round((p.xp - floor) / (next - floor) * 100);
-    $('#xpBar').style.width = pct + '%';
-    $('#xpBarWrap').setAttribute('aria-valuenow', pct);
-    $('#pXp').textContent = fmt(p.xp);
-    $('#pCoins').textContent = fmt(p.coins);
-    $('#pPlayed').textContent = fmt(p.played);
-    $('#pBest').textContent = fmt(Math.max(0, ...GAME_IDS.map(id => p.best[id] || 0)));
-    $('#pAch').textContent = `${badges} / ${ACHIEVEMENTS.length}`;
     $$('[data-best]').forEach(n => { n.textContent = fmt(p.best[n.dataset.best] || 0); });
-
-    const daily = Daily.today();
-    const progress = Math.min(daily.goal, daily.state.progress);
-    $('#dailyText').textContent = daily.text;
-    $('#dailyBar').style.width = progress / daily.goal * 100 + '%';
-    $('#dailyProgress').textContent = daily.state.done ? 'Completed today' : `${progress} of ${daily.goal}, worth 100 XP and 50 coins`;
-    $('#dailyPlay').dataset.play = daily.game;
 
     const resume = $('#resumePill');
     resume.hidden = !(Host.id && Host.state === 'paused');
@@ -2420,7 +2310,7 @@ const Hub = (() => {
       li.classList.toggle('done', !!when);
       $('small', li).textContent = when ? `Unlocked ${when}` : 'Locked';
     });
-    $('#achSummary').textContent = `${badges} of ${ACHIEVEMENTS.length} unlocked. Each one is worth 75 XP and 20 coins.`;
+    $('#achSummary').textContent = badges + ' of ' + ACHIEVEMENTS.length + ' unlocked.';
   }
 
   function saveNickname() {
@@ -2492,7 +2382,7 @@ const Backdrop = (() => {
 
 const App = (() => {
   let view = 'home';
-  const NAV = ['home', 'games', 'leaderboard', 'achievements', 'settings'];
+  const NAV = ['home', 'games', 'achievements', 'settings'];
 
   function show(name, opts) {
     if (view === 'play' && name !== 'play') { if (opts.quit) Host.destroy(); else Host.suspend(); }
@@ -2516,7 +2406,6 @@ const App = (() => {
     if (name === 'home') Globe.start(); else Globe.stop();
     Hub.refresh();
     if (name === 'home' || name === 'games') Hub.drawArt();
-    if (name === 'leaderboard') Leaderboard.render();
     Pair.telemetry();
   }
 
@@ -2526,9 +2415,9 @@ const App = (() => {
     if (view === 'play' && Host.state === 'running') Host.pause(true);
     Transition.run(() => {
       show(name, opts);
-      if (opts.after) opts.after();
       const h = $(`.view[data-view="${name}"] h1`);
       if (h && name !== 'play') { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+      if (opts.after) opts.after();
     });
   }
 
@@ -2579,10 +2468,10 @@ const SettingsUI = (() => {
     });
     $('#resetAll').addEventListener('click', () => UI.modal({
       title: 'Reset all progress?',
-      nodes: [el('p', '', 'This erases XP, coins, records, achievements and the local leaderboard. It cannot be undone.')],
+      nodes: [el('p', '', 'This clears personal bests and achievement progress. Your nickname stays. This cannot be undone.')],
       actions: [
         { label: 'Keep my progress' },
-        { label: 'Erase everything', cls: 'btn-danger', run: () => { Host.destroy(); Profile.reset(); Leaderboard.clear(); Hub.refresh(); UI.toast('Progress reset', 'A fresh sleigh awaits.'); } }
+        { label: 'Clear progress', cls: 'btn-danger', run: () => { Host.destroy(); Profile.reset(); Hub.refresh(); UI.toast('Progress reset', 'A fresh sleigh awaits.'); } }
       ]
     }));
     apply();
@@ -2621,8 +2510,9 @@ function bindGlobal() {
   });
   $('#exploreBtn').addEventListener('click', () => $('#homeGames').scrollIntoView({ behavior: Settings.data.reduced ? 'auto' : 'smooth' }));
   $('#profileChip').addEventListener('click', () => {
-    const focusProfile = () => { $('#dashboard').scrollIntoView({ block: 'center' }); $('#nickname').focus({ preventScroll: true }); };
-    if (App.view === 'home') focusProfile(); else App.go('home', { after: focusProfile });
+    const editName = () => $('#nickname').focus();
+    if (App.view === 'settings') editName();
+    else App.go('settings', { after: editName });
   });
   $('#saveNick').addEventListener('click', Hub.saveNickname);
   $('#nickname').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); Hub.saveNickname(); } });
@@ -2637,12 +2527,6 @@ function bindGlobal() {
     GAMES[Host.id].how.forEach(line => ul.append(el('li', '', line)));
     UI.modal({ title: 'How to play', nodes: [ul], actions: [{ label: 'Got it', cls: 'btn-primary', run: () => wasRunning && Host.pause(false) }], onClose: () => wasRunning && Host.pause(false) });
   });
-  $('#lbReset').addEventListener('click', () => UI.modal({
-    title: 'Reset the leaderboard?',
-    nodes: [el('p', '', 'All saved runs in this browser are removed. Your XP and achievements stay.')],
-    actions: [{ label: 'Cancel' }, { label: 'Reset leaderboard', cls: 'btn-danger', run: () => { Leaderboard.clear(); Leaderboard.render(); UI.toast('Leaderboard cleared', 'The board is yours to claim.'); } }]
-  }));
-
   // Touch pads
   $$('.pad').forEach(pad => {
     const key = pad.dataset.touch;

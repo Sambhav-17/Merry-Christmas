@@ -24,15 +24,14 @@
       <nav class="nav" aria-label="Main">
         <button data-nav="home">Home</button>
         <button data-nav="games">Games</button>
-        <button data-nav="leaderboard">Leaderboard</button>
         <button data-nav="achievements">Achievements</button>
         <button data-nav="settings">Settings</button>
       </nav>
       <div class="top-actions">
         <button class="chip-btn" id="soundToggle" aria-pressed="true">Sound on</button>
-        <button class="profile-chip" id="profileChip" aria-label="Open player profile">
+        <button class="profile-chip" id="profileChip" aria-label="Edit nickname in Settings">
           <span class="avatar" id="chipAvatar" aria-hidden="true">E</span>
-          <span><strong id="chipName">Elf</strong><small id="chipLevel">Level 1</small></span>
+          <strong id="chipName">Elf</strong>
         </button>
       </div>
     </div>
@@ -59,34 +58,7 @@
         </div>
       </div>
 
-      <section class="dashboard stagger" id="dashboard" aria-labelledby="dashTitle">
-        <div class="glass profile-card">
-          <h2 id="dashTitle">Your workshop pass</h2>
-          <label class="field" for="nickname">Nickname</label>
-          <div class="nick-row">
-            <input id="nickname" maxlength="14" autocomplete="off" spellcheck="false">
-            <button class="btn btn-ghost" id="saveNick">Save</button>
-          </div>
-          <div class="level-row"><strong id="pLevel">Level 1</strong><span id="pXpText">0 / 120 XP</span></div>
-          <div class="bar" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" id="xpBarWrap"><i id="xpBar"></i></div>
-          <dl class="stat-grid">
-            <div><dt>Total XP</dt><dd id="pXp">0</dd></div>
-            <div><dt>Christmas coins</dt><dd id="pCoins" class="gold">0</dd></div>
-            <div><dt>Games played</dt><dd id="pPlayed">0</dd></div>
-            <div><dt>Personal best</dt><dd id="pBest">0</dd></div>
-            <div><dt>Achievements</dt><dd id="pAch">0 / 8</dd></div>
-          </dl>
-        </div>
-        <div class="side-stack">
-          <div class="glass daily-card">
-            <h2>Today's challenge</h2>
-            <p id="dailyText"></p>
-            <div class="bar gold-bar"><i id="dailyBar"></i></div>
-            <div class="daily-foot"><span id="dailyProgress"></span><button class="btn btn-ghost btn-small" id="dailyPlay">Take it on</button></div>
-          </div>
-          <div class="glass pair-card" data-pair></div>
-        </div>
-      </section>
+      <div class="glass pair-card pair-under stagger" data-pair></div>
 
       <section aria-labelledby="homeGamesTitle" id="homeGames">
         <h2 class="section-title" id="homeGamesTitle">Pick your challenge</h2>
@@ -96,7 +68,7 @@
 
     <!-- GAMES -->
     <section class="view" data-view="games" aria-labelledby="gamesTitle">
-      <div class="view-head stagger"><h1 id="gamesTitle">All games</h1><p>Every run earns XP and Christmas coins.</p></div>
+      <div class="view-head stagger"><h1 id="gamesTitle">All games</h1><p>Each game shows your best score on this device.</p></div>
       <div class="game-grid" data-cards></div>
     </section>
 
@@ -126,23 +98,6 @@
       <div class="glass pair-card pair-under" data-pair id="pairUnder"></div>
     </section>
 
-    <!-- LEADERBOARD -->
-    <section class="view" data-view="leaderboard" aria-labelledby="lbTitle">
-      <div class="view-head stagger">
-        <h1 id="lbTitle">Local leaderboard</h1>
-        <p>Top 10 runs saved in this browser. Pass the keyboard, change the nickname and compete.</p>
-      </div>
-      <div class="tabs stagger" id="lbTabs" role="group" aria-label="Filter by game"></div>
-      <div class="glass table-wrap stagger">
-        <table>
-          <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Game</th><th scope="col">Score</th><th scope="col">Total XP</th><th scope="col">Badges</th></tr></thead>
-          <tbody id="lbBody"></tbody>
-        </table>
-        <div class="empty" id="lbEmpty" hidden><p>No runs on the board yet. Finish a game to claim first place.</p><button class="btn btn-primary" data-play="catcher">Play Gift Catcher</button></div>
-      </div>
-      <button class="btn btn-danger" id="lbReset">Reset leaderboard</button>
-    </section>
-
     <!-- ACHIEVEMENTS -->
     <section class="view" data-view="achievements" aria-labelledby="achTitle">
       <div class="view-head stagger"><h1 id="achTitle">Achievements</h1><p id="achSummary"></p></div>
@@ -151,8 +106,13 @@
 
     <!-- SETTINGS -->
     <section class="view" data-view="settings" aria-labelledby="setTitle">
-      <div class="view-head stagger"><h1 id="setTitle">Settings</h1><p>Saved automatically on this device.</p></div>
+      <div class="view-head stagger"><h1 id="setTitle">Settings</h1><p>Save your nickname here. Other settings update automatically.</p></div>
       <div class="glass settings stagger">
+        <div class="nick-row">
+          <label for="nickname">Nickname</label>
+          <input id="nickname" maxlength="14" autocomplete="off" spellcheck="false">
+          <button class="btn btn-ghost" id="saveNick">Save</button>
+        </div>
         <label class="row"><span><b>Sound effects</b><small>Clicks, gifts, crashes and fanfares</small></span><input type="checkbox" class="switch" data-setting="sound"></label>
         <label class="row"><span><b>Music</b><small>An original synthesized holiday loop</small></span><input type="checkbox" class="switch" data-setting="music"></label>
         <label class="row"><span><b>Master volume</b><small data-out="volume"></small></span><input type="range" min="0" max="100" data-setting="volume"></label>
@@ -160,7 +120,7 @@
         <label class="row"><span><b>Reduced motion</b><small>Calmer transitions, no shake or falling snow</small></span><input type="checkbox" class="switch" data-setting="reduced"></label>
         <label class="row"><span><b>Vibration</b><small>On phones that support it</small></span><input type="checkbox" class="switch" data-setting="vibration"></label>
         <label class="row"><span><b>Control sensitivity</b><small data-out="sensitivity"></small></span><input type="range" min="50" max="150" step="10" data-setting="sensitivity"></label>
-        <div class="row"><span><b>Reset progress</b><small>Clears XP, coins, records, badges and the leaderboard</small></span><button class="btn btn-danger" id="resetAll">Reset progress</button></div>
+        <div class="row"><span><b>Reset progress</b><small>Clears personal bests and achievements. Keeps your nickname.</small></span><button class="btn btn-danger" id="resetAll">Reset progress</button></div>
       </div>
     </section>
 
