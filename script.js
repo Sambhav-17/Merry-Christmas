@@ -548,7 +548,7 @@ const UI = (() => {
     const bar = el('div', 'modal-actions');
     actions.forEach(a => {
       const b = el('button', 'btn ' + (a.cls || 'btn-ghost'), a.label);
-      b.addEventListener('click', () => { close(true); if (a.run) a.run(); });
+      b.addEventListener('click', () => { if (!a.keepOpen) close(true); if (a.run) a.run(); });
       bar.append(b);
     });
     box.append(h, ...nodes, bar);
@@ -2984,6 +2984,8 @@ const Pair = (() => {
   function paint() {
     $$('.status').forEach(node => { node.textContent = statusText(); node.classList.toggle('on', online); });
     document.body.classList.toggle('offline', isController && !online);
+    const startBtn = $('#modalRoot .pair-start-btn');
+    if (startBtn) startBtn.textContent = online ? 'Start Climb' : 'Play solo';
   }
   function setOnline(value) {
     if (online === value) return;
@@ -3017,6 +3019,11 @@ const Pair = (() => {
     Sync.join(code);
     $$('.code').forEach(n => { n.textContent = code; });
   }
+  function openPopup() {
+    // A separate window keeps the game visible (hidden tabs are paused by browsers)
+    const win = window.open(controllerUrl(), 'npa-controller', 'popup=yes,width=420,height=760');
+    if (!win) UI.toast('Pop-up blocked', 'Use Copy link and paste it into a new window.', '\u26A0\uFE0F');
+  }
   function buildPanels() {
     const panels = $$('[data-pair]');
     if (!panels.length) return;
@@ -3031,14 +3038,10 @@ const Pair = (() => {
       copyBtn.addEventListener('click', () => copy(Sync.room));
       linkBtn.addEventListener('click', () => copy(controllerUrl()));
       newBtn.addEventListener('click', newRoom);
-      openBtn.addEventListener('click', () => {
-        // A separate window keeps the game visible (hidden tabs are paused by browsers)
-        const win = window.open(controllerUrl(), 'npa-controller', 'popup=yes,width=420,height=760');
-        if (!win) UI.toast('Pop-up blocked', 'Use Copy link and paste it into a new window.', '\u26A0\uFE0F');
-      });
+      openBtn.addEventListener('click', openPopup);
       row.append(code, copyBtn, openBtn, linkBtn, newBtn);
       panel.append(el('h2', '', 'Two-screen controller'),
-        el('p', '', 'Play solo right on this screen, or open a second window in the same browser as a dedicated gamepad + telemetry controller.'),
+        el('p', '', 'Step 1: Connect a second window as a gamepad & telemetry screen, or play solo right here.'),
         row, el('p', 'status'));
     });
     paint();
@@ -3193,7 +3196,7 @@ const Pair = (() => {
     window.addEventListener('pagehide', () => Sync.send('bye'));
   }
 
-  return { isController, connected, telemetry, init: () => (isController ? initController() : initGame()) };
+  return { isController, connected, telemetry, openPopup, copyLink: () => copy(controllerUrl()), paint, init: () => (isController ? initController() : initGame()) };
 })();
 
 /* ---------- Snow globe hero: the signature piece of the hub ---------- */
@@ -3765,8 +3768,30 @@ const App = (() => {
     });
   }
 
-  function play(gameId) {
+  let soloChosen = false;
+  function play(gameId, opts = {}) {
     if (!FACTORIES[gameId]) return;
+    if (!opts.direct && !Pair.connected() && !soloChosen && !(Host.id === gameId && Host.state === 'paused')) {
+      const msg = el('p', '', 'Pair a second window as your wireless gamepad + live telemetry screen before you climb, or jump straight into solo play.');
+      const meta = el('div', 'pair-modal-meta');
+      const code = el('span', 'code', Sync.room);
+      const status = el('p', 'status');
+      meta.append(code, status);
+      UI.modal({
+        title: 'Connect controller first?',
+        nodes: [msg, meta],
+        actions: [
+          { label: 'Open controller', cls: 'btn-gold', keepOpen: true, run: () => Pair.openPopup() },
+          { label: 'Play solo', cls: 'btn-primary pair-start-btn', run: () => {
+            if (!Pair.connected()) soloChosen = true;
+            play(gameId, { direct: true });
+          } },
+          { label: 'Cancel', cls: 'btn-ghost' }
+        ]
+      });
+      Pair.paint();
+      return;
+    }
     UI.close(true);
     Transition.run(() => {
       show('play', {});
@@ -4012,7 +4037,7 @@ function init() {
   const startHomeMotion = () => { Backdrop.start(); Hero.start(); Words.start(); Globe.start(); };
   if (new URLSearchParams(location.search).get('mode') === 'game') {
     startHomeMotion();
-    App.play('climber');
+    App.play('climber', { direct: true });
   } else {
     Globe.stop();
     runIntro(startHomeMotion);

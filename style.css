@@ -133,6 +133,13 @@ input:not([type]), input[type="text"] { min-height: 48px; min-width: 0; flex: 1 
 .status::before { content: "\2715"; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: .7rem; background: var(--cran-deep); color: #fff; }
 .status.on::before { content: "\2713"; background: var(--emerald); color: #04241a; }
 .pair-under { margin-top: var(--s3); }
+.pair-hero { margin-top: 12px; padding: 12px 14px; }
+.pair-hero h2 { font-size: 1rem; margin-bottom: 2px; }
+.pair-hero p { font-size: .8rem; margin-bottom: 8px; line-height: 1.35; }
+.pair-hero .code-row { margin-bottom: 8px; gap: 6px; }
+.pair-hero .code { font-size: 1.18rem; letter-spacing: .2em; padding: 6px 10px; }
+.pair-hero .btn-small { min-height: 38px; padding: 0 11px; font-size: .82rem; }
+.pair-modal-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin: 10px 0 6px; }
 
 /* ---------- Game cards ---------- */
 .game-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
@@ -417,9 +424,19 @@ h1, h2 { color: #fbf3e0; }
 body.playing #bg3d, body.playing #merry { visibility: hidden; opacity: 0 !important; }
 .foot { width: max-content; max-width: calc(100% - 24px); margin: 0 auto 10px; padding: 8px 18px; border-radius: 999px; background: rgba(16, 22, 48, .88); border: 1px solid rgba(255, 207, 112, .2); }
 /* Room in the home sky for the fairy-light greeting */
-.hero { padding-top: 132px; }
+.hero { padding-top: 96px; gap: var(--s3); min-height: 0; }
+.hero h1 { font-size: clamp(1.75rem, 3.5vw, 2.85rem); margin-bottom: var(--s1); }
+.lede { font-size: 1rem; margin-bottom: var(--s2); }
 #merry { pointer-events: none; }
-@media (max-width: 599px) { .hero { padding-top: 122px; } .hero-copy { padding: 10px 12px; } }
+@media (max-width: 599px) {
+  .hero { padding-top: 100px; gap: var(--s2); padding-bottom: 90px; }
+  .hero-copy { padding: 8px 10px; }
+  .hero h1 { font-size: 1.7rem; }
+  .lede { font-size: .92rem; margin-bottom: 10px; }
+  .hero-ctas { gap: 8px; }
+  .hero-ctas .btn-lg { min-height: 46px; padding: 0 18px; font-size: .95rem; }
+  .pair-hero { margin-top: 10px; padding: 10px 12px; }
+}
 
 /* ---------- Opening intro screen (Alpine Twilight Alpenglow & warp) ---------- */
 #intro { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; text-align: center; color: #f6f8fd; padding: 24px; background-color: #0b0f26; background-image: radial-gradient(ellipse at 28% 32%, rgba(235, 161, 104, 0.36), rgba(75, 65, 114, 0.48) 45%, #0b0f26 85%); transition: opacity .65s .4s, visibility 0s 1.05s; overflow: hidden; }
