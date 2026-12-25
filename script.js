@@ -1,6 +1,25 @@
 (() => {
   "use strict";
 
+  /*
+   * Reading guide: start at startGame() near the end of this file.
+   *   SleighSync.getInput() combines keyboard, touch and co-pilot pedals.
+   *   SleighEngine.step() advances the race in small, fixed time steps.
+   *   simulate() runs the rules. render() draws them. snapshot() reports them.
+   *   SleighSync.publishTelemetry() updates the dashboard and remote.
+   * All game code lives here so index.html also works directly from disk.
+   */
+
+  // Race settings. Distances are metres and durations are seconds.
+  const peaks = [500, 1000, 1500];
+  const GIFT_POINTS = 25;
+  const TURBO_DRAIN = 30;     // Percentage points per second of boost
+  const MAGNET_DURATION = 4.5;
+  const STABILIZE_COOLDOWN = 7;
+  const UNITS_PER_METRE = 25;
+  const FIRST_GIFT_X = 470;   // Pickup positions use world units
+  const GIFT_SPACING = 740;
+
   /* ==========================================================================
    * 1. PROCEDURAL WEB AUDIO SFX (Zero external audio files)
    * ========================================================================== */
@@ -332,7 +351,6 @@
   /* ==========================================================================
    * 2. INPUT, PAIRING & TWO-SCREEN BROADCASTCHANNEL SYNC (PS 6)
    * ========================================================================== */
-  const peaks = [500, 1000, 1500];
   const timeLabel = seconds => seconds == null ? "—" : seconds.toFixed(1) + "s";
   const nextLabel = metres => `Next Peak (${metres} m)`;
 
@@ -402,7 +420,7 @@
         return onAction(action);
       }
       if (paired && channel) {
-        channel.postMessage({ role, type: "command", action, code: targetCode, pingAt: Date.now() });
+        sendMessage({ role, type: "command", action, code: targetCode, pingAt: Date.now() });
       }
     }
 
@@ -474,7 +492,7 @@
 
     function sendControllerInput(type = "input") {
       if (!channel || !isController || !paired || !targetCode) return;
-      channel.postMessage({
+      sendMessage({
         role,
         type,
         code: targetCode,
@@ -493,7 +511,7 @@
       const payload = includeRadar
         ? latestTelemetry
         : { ...latestTelemetry, radar: undefined };
-      channel.postMessage({ role, type, code: roomCode, ...payload, echoAt });
+      sendMessage({ role, type, code: roomCode, ...payload, echoAt });
     }
 
     function drawPadRadar(radar) {
@@ -700,7 +718,7 @@
       const magReady = !magActive && magCharge >= 0.999;
 
       if (magBtn) {
-        magBtn.style.setProperty("--charge", String(magActive ? Math.min(1, (t.magnetRemaining || 0) / 4.5) : magCharge));
+        magBtn.style.setProperty("--charge", String(magActive ? Math.min(1, (t.magnetRemaining || 0) / MAGNET_DURATION) : magCharge));
         magBtn.dataset.ready = String(magReady);
         magBtn.dataset.active = String(magActive);
       }
@@ -724,7 +742,7 @@
       const tiltDanger = Boolean(t.tiltDanger) && (t.phase === "running" || t.phase === "playing");
 
       if (stabBtn) {
-        stabBtn.style.setProperty("--charge", String(stabReady ? 1 : Math.max(0, 1 - cd / 7)));
+        stabBtn.style.setProperty("--charge", String(stabReady ? 1 : Math.max(0, 1 - cd / STABILIZE_COOLDOWN)));
         stabBtn.dataset.ready = String(stabReady);
         stabBtn.dataset.alert = String(tiltDanger && stabReady);
       }
@@ -746,7 +764,7 @@
     function renderGameHud(t) {
       const set = (id, val) => {
         const el = document.getElementById(id);
-        if (el) el.textContent = val;
+        if (el && el.textContent !== val) el.textContent = val;
       };
       set("hud-distance", `${Math.floor(t.distanceM)} m`);
       set("hud-best", `${Math.floor(t.bestM)} m`);
@@ -754,10 +772,11 @@
       set("hud-best-time", t.bestTime != null ? formatStageTime(t.bestTime) : "--:--.-");
       set("hud-score", String(t.score));
       set("hud-flips", String(t.flips));
-      set("stage-name", `${t.biome} · ${t.goalM} m`);
+      const suggestMagnet = !activePad && t.highGiftsAhead;
+      set("stage-name", suggestMagnet ? "High gifts · Tap Magnet" : `${t.biome} · ${t.goalM} m`);
       set("race-time", timeLabel(t.elapsed));
       document.getElementById("pause").hidden = t.phase !== "running";
-      renderAbilityState(t, "solo");
+      if (!activePad) renderAbilityState(t, "solo");
 
       const speed = Math.max(0, Math.round(t.speedKmh));
       set("speed-value", String(speed));
@@ -977,6 +996,65 @@
       });
     }
 
+    function sendMessage(message) {
+      channel.postMessage({ pad: padId || activePad, ...message });
+    }
+
+    // Accept messages only from the other role in the same room.
+    function receiveMessage({ data }) {
+      if (!data || data.role === role) return;
+      const expected = isController ? targetCode : roomCode;
+      if (!expected || data.code !== expected) return;
+
+      if (isController) {
+        if (data.pad !== padId) return;
+        if (data.type === "busy") return disconnect("Room in use. Close the other controller first.");
+      } else {
+        if (!data.pad) return;
+        if (data.type === "pair") {
+          if (activePad && data.pad !== activePad) {
+            sendMessage({ role, type: "busy", code: roomCode, pad: data.pad });
+            return;
+          }
+          activePad = data.pad;
+        }
+        if (data.pad !== activePad) return;
+      }
+
+      if (data.type === "closed") {
+        return disconnect("Other window closed. Enter a new code to reconnect.");
+      }
+
+      if (isController) {
+        if (!paired && (data.type === "ack" || data.type === "state")) {
+          clearTimeout(pairTimer);
+          setPadPaired(true);
+        }
+        if (paired) {
+          lastSeen = Date.now();
+          renderControllerHud(data);
+        }
+        return;
+      }
+
+      if (!lastSeen || data.type === "pair" || data.pingAt) {
+        showConnection(true);
+        sendGameState(data.type === "pair" ? "ack" : "state", data.pingAt || 0, true);
+      }
+      lastSeen = Date.now();
+
+      if (data.type === "command" && data.action === "start") {
+        onStartRequested();
+      } else if (data.type === "command") {
+        onAction(data.action);
+      } else if (data.input && latestTelemetry.phase !== "paused") {
+        remoteInput.brake = Boolean(data.input.brake);
+        remoteInput.gas = Boolean(data.input.gas);
+        remoteInput.turbo = Boolean(data.input.turbo);
+        refreshPedalVisuals();
+      }
+    }
+
     function initChannel() {
       try {
         channel = new BroadcastChannel("sleighsync-v1");
@@ -1009,61 +1087,7 @@
       }
       if (!channel) return;
 
-      const post = channel.postMessage.bind(channel);
-      channel.postMessage = message => post({ pad: padId || activePad, ...message });
-      channel.onmessage = ({ data }) => {
-        if (!data || data.role === role) return;
-        const expected = isController ? targetCode : roomCode;
-        if (!expected || data.code !== expected) return;
-
-        if (isController) {
-          if (data.pad !== padId) return;
-          if (data.type === "busy") return disconnect("Room in use. Close the other controller first.");
-        } else {
-          if (!data.pad) return;
-          if (data.type === "pair") {
-            if (activePad && data.pad !== activePad) {
-              channel.postMessage({ role, type: "busy", code: roomCode, pad: data.pad });
-              return;
-            }
-            activePad = data.pad;
-          }
-          if (data.pad !== activePad) return;
-        }
-
-        if (data.type === "closed") {
-          return disconnect("Other window closed. Enter a new code to reconnect.");
-        }
-
-        if (isController) {
-          if (!paired && (data.type === "ack" || data.type === "state")) {
-            clearTimeout(pairTimer);
-            setPadPaired(true);
-          }
-          if (paired) {
-            lastSeen = Date.now();
-            renderControllerHud(data);
-          }
-          return;
-        }
-
-        if (!lastSeen || data.type === "pair" || data.pingAt) {
-          showConnection(true);
-          sendGameState(data.type === "pair" ? "ack" : "state", data.pingAt || 0, true);
-        }
-        lastSeen = Date.now();
-
-        if (data.type === "command" && data.action === "start") {
-          onStartRequested();
-        } else if (data.type === "command") {
-          onAction(data.action);
-        } else if (data.input && latestTelemetry.phase !== "paused") {
-          remoteInput.brake = Boolean(data.input.brake);
-          remoteInput.gas = Boolean(data.input.gas);
-          remoteInput.turbo = Boolean(data.input.turbo);
-          refreshPedalVisuals();
-        }
-      };
+      channel.onmessage = receiveMessage;
 
       setInterval(() => {
         if (lastSeen && Date.now() - lastSeen > 3000) {
@@ -1075,7 +1099,7 @@
 
       window.addEventListener("pagehide", () => {
         const code = isController ? targetCode : roomCode;
-        if (code && (paired || activePad)) channel.postMessage({ role, type: "closed", code });
+        if (code && (paired || activePad)) sendMessage({ role, type: "closed", code });
       });
     }
 
@@ -1100,7 +1124,7 @@
         targetCode = entered;
         paired = false;
         pairMsg.textContent = `Connecting to room ${entered}...`;
-        channel.postMessage({ role, type: "pair", code: entered, pingAt: Date.now() });
+        sendMessage({ role, type: "pair", code: entered, pingAt: Date.now() });
         pairTimer = setTimeout(() => {
           if (paired) return;
           targetCode = "";
@@ -1191,7 +1215,6 @@
   const SleighEngine = (() => {
     const TAU = 2 * Math.PI;
     const DT = 1 / 120;
-    const UNITS_PER_METRE = 25;
     let stage = 0;
     let FINISH_METRES = peaks[0];
     let FINISH_X = FINISH_METRES * UNITS_PER_METRE;
@@ -1231,9 +1254,7 @@
     let FINISH_PLATEAU_Y = rawHillHeight(FINISH_X - 280);
     let stagePeaks = [];
 
-    const MAGNET_DURATION = 4.5;
     const MAGNET_DISTANCE_CHARGE = 150 * UNITS_PER_METRE;
-    const STABILIZE_COOLDOWN = 7.0;
 
     function selectPeak(index) {
       stage = Number.isInteger(index) && peaks[index] ? index : 0;
@@ -1578,46 +1599,33 @@
       return cachedRadar;
     }
 
+    // The remote prioritizes hazards over optional scoring opportunities.
+    function raceAlert(airborne, tiltDanger, highGiftsAhead) {
+      if (phase === "paused") return ["clear", "Paused · Resume when ready"];
+      if (phase === "over") return ["clear", reason];
+      if (intro.active) return ["turbo", "Collect three gifts to charge the magnet"];
+      if (tiltDanger && stabilizeCooldown <= 0.05) return ["danger", "Steady the landing · Stabilize now!"];
+      if (airborne && Math.abs(wrap(sled.angle)) > 1.15) return ["danger", "Level out before landing!"];
+      if (fuel <= 25) return ["danger", "Low fuel · Look for a glowing flask"];
+      if (FINISH_X - sled.x <= 750) return ["turbo", "Finish arch ahead!"];
+      if (magnetTimer > 0) return ["magnet", "Magnet active · Pulling gifts and fuel"];
+      if (highGiftsAhead) return ["magnet", "High gifts ahead · Tap Magnet now!"];
+      if (onIce) return ["ice", "Glacier ice · Low traction"];
+      if (iceAt(sled.x + 100) > 0.5) return ["ice", "Ice ahead · Brake early"];
+      if (sled.x < FIRST_GIFT_X) return ["clear", "Hold Gas · Collect three gifts"];
+      if (boost) return ["turbo", "Reindeer Turbo active!"];
+      if (turboCharge >= 100) return ["turbo", "Turbo ready · Tap Turbo or press Space"];
+      return ["clear", "Trail clear · Keep climbing!"];
+    }
+
     function snapshot() {
       const rawDist = Math.floor(sled.x / UNITS_PER_METRE);
       const distanceM = outcome === "win" ? FINISH_METRES : Math.min(FINISH_METRES, rawDist);
       const airborne = !sled.grounded;
       const tiltDanger = airborne && Math.abs(wrap(sled.angle)) > 0.95;
-      let alertTone = "clear";
-      let alertText = "Trail clear — keep climbing!";
-      if (phase === "paused") {
-        alertText = "Paused · Resume when ready";
-      } else if (intro && intro.active) {
-        alertTone = "turbo";
-        alertText = "Dropping in from the Gift Portal!";
-      } else if (FINISH_X - sled.x <= 750 && phase === "running") {
-        alertTone = "turbo";
-        alertText = "North Pole Finish Arch straight ahead!";
-      } else if (fuel <= 25) {
-        alertTone = "danger";
-        alertText = "Low Magic Fuel — grab a glowing flask!";
-      } else if (tiltDanger && stabilizeCooldown <= 0.05) {
-        alertTone = "danger";
-        alertText = "DANGEROUS TILT — STABILIZE NOW!";
-      } else if (boost) {
-        alertTone = "turbo";
-        alertText = "REINDEER TURBO ACTIVE!";
-      } else if (airborne && Math.abs(wrap(sled.angle)) > 1.15) {
-        alertTone = "danger";
-        alertText = "Level out before landing!";
-      } else if (onIce) {
-        alertTone = "ice";
-        alertText = "GLACIER ICE — Low traction ahead!";
-      } else if (magnetTimer > 0) {
-        alertTone = "magnet";
-        alertText = "ELF MAGNET ACTIVE — Pulling gifts!";
-      } else if (iceAt(sled.x + 100) > 0.5) {
-        alertTone = "ice";
-        alertText = "Glacier ice ahead · Brake early";
-      } else if (turboCharge >= 100) {
-        alertTone = "turbo";
-        alertText = "Reindeer Turbo READY — hit Space!";
-      }
+      const highGiftsAhead = magnetCharge >= 0.999 &&
+        pickups.some(item => item.high && item.x >= sled.x && item.x - sled.x <= RADAR_SPAN);
+      const [alertTone, alertText] = raceAlert(airborne, tiltDanger, highGiftsAhead);
       return {
         stage, goalM: FINISH_METRES,
         nextM: outcome === "win" ? peaks[stage + 1] || null : null,
@@ -1646,6 +1654,7 @@
         flips,
         airborne,
         angle: sled.angle,
+        highGiftsAhead,
         alertTone,
         alertText,
         radar: sampleRadar()
@@ -1656,14 +1665,13 @@
       if (onEvent) onEvent({ type, ...details });
     }
 
-    function reset(status) {
-      const dropIn = status === "running";
+    function reset() {
       sled = {
-        x: 0, y: dropIn ? -235 : -RIDE, vx: 0, vy: 0, angle: dropIn ? -0.14 : 0, spin: 0,
-        grounded: !dropIn, flight: 0, launchAngle: 0, gasHeld: false,
+        x: 0, y: -235, vx: 0, vy: 0, angle: -0.14, spin: 0,
+        grounded: false, flight: 0, launchAngle: 0, gasHeld: false,
         rear: RIDE, front: RIDE, bounce: 0
       };
-      phase = status;
+      phase = "running";
       outcome = "";
       reason = "";
       fuel = 100;
@@ -1680,16 +1688,14 @@
       impact = 0;
       ticks = 0;
       frames = [];
-      if (dropIn) record = loadRecord();
+      record = loadRecord();
       boost = false;
       winCelebrationTimer = 0;
       nextFireworkIn = 0;
       cachedRadar = null;
       lastRadarAt = -Infinity;
       lastRadarX = -Infinity;
-      intro = dropIn
-        ? { active: true, t: 0, portalY: -255, lidOpen: 0, popped: false, portalAlpha: 1 }
-        : { active: false, t: INTRO_DURATION, portalY: -255, lidOpen: 1, popped: true, portalAlpha: 0 };
+      intro = { active: true, t: 0, portalY: -255, lidOpen: 0, popped: false, portalAlpha: 1 };
       pickups = [];
       particles = [];
       labels = [];
@@ -1732,15 +1738,18 @@
 
     function populate() {
       const limit = Math.min(FINISH_X - 180, sled.x + Math.max(width || 0, 1800) + 400);
-      while (470 + nextGroup * 740 < limit) {
-        const x = 470 + nextGroup * 740;
+      while (FIRST_GIFT_X + nextGroup * GIFT_SPACING < limit) {
+        const x = FIRST_GIFT_X + nextGroup * GIFT_SPACING;
         if (nextGroup % 5 === 4) {
           pickups.push({ x, y: height(x) - 66, magic: true });
         } else {
           for (let i = 0; i < 4; i++) {
             const px = x + i * 60;
             const arch = 27 * Math.sin(i * Math.PI / 3);
-            pickups.push({ x: px, y: height(px) - 57 - arch, magic: false });
+            // The first row charges the magnet. The next rewards using it early.
+            const high = nextGroup === 1;
+            const lift = high ? 175 : 57;
+            pickups.push({ x: px, y: height(px) - lift - arch, high, magic: false });
           }
         }
         nextGroup++;
@@ -1789,11 +1798,11 @@
           emit("refill", { amount: gain });
         } else {
           streak += 1;
-          points += 25;
+          points += GIFT_POINTS;
           turboCharge = Math.min(100, turboCharge + 15);
           if (magnetTimer <= 0) magnetCharge = Math.min(1, magnetCharge + 1 / 3);
-          popup("+25", sled.x, sled.y - 100, "#fff1a5", Math.floor((item.x - 470) / 740));
-          emit("gift", { points: 25, streak });
+          popup("+" + GIFT_POINTS, sled.x, sled.y - 100, "#fff1a5", Math.floor((item.x - FIRST_GIFT_X) / GIFT_SPACING));
+          emit("gift", { points: GIFT_POINTS, streak });
         }
         for (let j = 0; j < 9; j++) spark(item.x, item.y, "gold");
       }
@@ -1960,12 +1969,36 @@
       }
       const gas = pedal(input.gas);
       const brake = pedal(input.brake);
+      updateVelocity(input, gas, brake);
+      moveSleigh();
+      if (phase !== "running") return;
+
+      const next = surface(s.x);
+      checkLanding(next);
+      if (phase !== "running") return;
+
+      fuel = Math.max(0, fuel - DT * (0.8 + gas * 2.9 + (boost ? 2.5 : 0)));
+      if (fuel <= 20) emit("lowFuel");
+      collect();
+      best = Math.max(best, score());
+      bestDist = Math.max(bestDist, Math.floor(s.x / UNITS_PER_METRE));
+      if (fuel <= 0) {
+        finish("empty");
+        return;
+      }
+
+      followSleigh(next);
+    }
+
+    // Resolve gas, braking, turbo and ice before changing position.
+    function updateVelocity(input, gas, brake) {
+      const s = sled;
       const wantsTurbo = !!input.turbo && !brake && turboCharge > 0;
       const turbo = wantsTurbo && (boost || turboCharge >= 20);
       if (turbo && !boost) emit("turbo", { active: true });
       else if (!turbo && boost) emit("turbo", { active: false });
       boost = turbo;
-      if (boost) turboCharge = Math.max(0, turboCharge - 30 * DT);
+      if (boost) turboCharge = Math.max(0, turboCharge - TURBO_DRAIN * DT);
 
       const road = surface(s.x);
       const drive = boost ? 790 : 365 * gas;
@@ -1984,6 +2017,10 @@
       s.vx = clamp(s.vx + ax * DT, minVx, 940);
       if (s.grounded) ride(road, gas);
       else inFlight(input, gas, brake);
+    }
+
+    function moveSleigh() {
+      const s = sled;
       const prevX = s.x;
       s.x += s.vx * DT;
       if (s.x > prevX && magnetTimer <= 0) {
@@ -1997,7 +2034,10 @@
         finish("win");
         return;
       }
-      const next = surface(s.x);
+    }
+
+    function checkLanding(next) {
+      const s = sled;
       const clearance = next.y - s.y;
       if (!s.grounded && clearance <= REST) {
         land(next);
@@ -2018,16 +2058,10 @@
       }
       s.bounce *= 0.96;
       stride += s.vx * DT * TAU / 141;
-      fuel = Math.max(0, fuel - DT * (0.8 + gas * 2.9 + (boost ? 2.5 : 0)));
-      if (fuel <= 20) emit("lowFuel");
-      collect();
-      best = Math.max(best, score());
-      bestDist = Math.max(bestDist, Math.floor(s.x / UNITS_PER_METRE));
-      if (fuel <= 0) {
-        finish("empty");
-        return;
-      }
+    }
 
+    function followSleigh(next) {
+      const s = sled;
       const speed = clamp(Math.abs(s.vx) / 850, 0, 1);
       const air = clamp((next.y - s.y - RIDE) / 180, 0, 1);
       const desired = still.matches ? 1 : clamp(1.055 - speed * 0.17 - air * 0.105, 0.82, 1.055);
@@ -2105,6 +2139,7 @@
       }
     }
 
+    // 3B. Canvas drawing helpers, scenery, characters and the race renderer.
     function shape(data, fill, edge, size = 1) {
       if (!paths.has(data)) paths.set(data, new Path2D(data));
       const p = paths.get(data);
@@ -2226,11 +2261,16 @@
       return strip;
     }
 
+    // Reuse the mountain and forest layers across retries at the same size.
+    let needsResize = true;
+    window.addEventListener("resize", () => { needsResize = true; });
     function resize() {
+      if (!needsResize) return;
+      needsResize = false;
       const rect = canvas.getBoundingClientRect();
       const cssW = rect.width || 960;
       const cssH = rect.height || 540;
-      const ratio = Math.min(3, globalThis.devicePixelRatio || 1);
+      const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
       const w = Math.round(cssW * ratio);
       const h = Math.round(cssH * ratio);
       if (layers.length && canvas.width === w && canvas.height === h && dpr === ratio) return;
@@ -2826,21 +2866,15 @@
       }
     }
 
-    function init(target, options = {}) {
-      destroy();
+    function start(target, options) {
       canvas = target;
+      needsResize = true;
       ctx = canvas.getContext("2d", { alpha: false });
       onEvent = typeof options.onEvent === "function" ? options.onEvent : null;
       best = Math.max(0, Math.floor(Number(options.best) || 0));
       bestDist = Math.max(0, Math.floor(Number(options.bestDist) || 0));
       selectPeak(options.stage);
-      reset("ready");
-      render();
-      return api;
-    }
-
-    function start() {
-      reset("running");
+      reset();
       render();
       emit("start");
       return snapshot();
@@ -2864,20 +2898,12 @@
       return snapshot();
     }
 
-    function destroy() {
-      canvas = ctx = onEvent = sled = null;
-      pickups = particles = labels = null;
-      layers.length = 0;
-      paths.clear();
-    }
-
-    const api = {
-      init, start, step, pause, destroy, height, slope,
+    return {
+      start, step, pause,
       triggerMagnet, triggerStabilize,
       isCelebrating: () => winCelebrationTimer > 0,
       get state() { return sled ? snapshot() : null; }
     };
-    return api;
   })();
 
   /* ==========================================================================
@@ -3409,6 +3435,7 @@
     refreshWinterScene();
   });
 
+  // 5. Race lifecycle: results, pause, restart and the main animation loop.
   function delivered(details) {
     return details.won === true || details.outcome === "win" || details.outcome === "victory" ||
       /^(?:North Pole Finish Line|Delivery Complete)[!.]?$/i.test(String(details.reason || "").trim());
@@ -3481,14 +3508,20 @@
     }
     if ((action === "magnet" || action === "stabilize") && isPlaying && SleighEngine.state?.phase === "running") {
       const ok = action === "magnet" ? SleighEngine.triggerMagnet() : SleighEngine.triggerStabilize();
-      if (ok && SleighEngine.state) SleighSync.publishTelemetry(SleighEngine.state, true);
+      if (ok) SleighSync.publishTelemetry(SleighEngine.state, true);
       return;
     }
     if (!isPlaying || (action !== "pause" && action !== "resume")) return;
     const frozen = action === "pause";
     if (SleighEngine.state.phase !== (frozen ? "running" : "paused")) return;
     SleighSync.clearInputs();
-    if (frozen) SleighAudio.setActiveLoop(false);
+    // The separate pairing heartbeat stays active while the race clock is stopped.
+    if (frozen) {
+      cancelAnimationFrame(rafGame);
+      SleighAudio.setActiveLoop(false);
+    } else {
+      rafGame = requestAnimationFrame(frame);
+    }
     const snap = SleighEngine.pause(frozen);
     document.getElementById("paused").hidden = !frozen;
     document.getElementById("controls").inert = frozen;
@@ -3520,31 +3553,29 @@
     document.getElementById("controls").inert = false;
 
     const board = document.getElementById("board");
-    SleighEngine.init(board, { stage: selectedStage, best: bestScore, bestDist, onEvent: handleEngineEvent });
-    const initial = SleighEngine.start();
+    const initial = SleighEngine.start(board, {
+      stage: selectedStage, best: bestScore, bestDist, onEvent: handleEngineEvent
+    });
     SleighSync.publishTelemetry(initial, true);
 
     cancelAnimationFrame(rafGame);
     lastFrame = performance.now();
-    function frame(now) {
-      const dt = Math.max(0, Math.min(0.05, (now - lastFrame) / 1000));
-      lastFrame = now;
-      const snap = SleighEngine.step(dt, SleighSync.getInput());
-      SleighAudio.updateMotion(snap, now);
-      if (snap.phase === "paused") {
-        rafGame = requestAnimationFrame(frame);
-        return;
-      }
-      if (isPlaying) {
-        SleighSync.publishTelemetry(snap);
-      }
-      if ((isPlaying && snap.phase === "running") || (!isPlaying && SleighEngine.isCelebrating())) {
-        rafGame = requestAnimationFrame(frame);
-      } else {
-        rafGame = 0;
-      }
-    }
     rafGame = requestAnimationFrame(frame);
+  }
+
+  // Browser time is in milliseconds. Physics expects seconds, capped after a stall.
+  function frame(now) {
+    const seconds = Math.max(0, Math.min(0.05, (now - lastFrame) / 1000));
+    lastFrame = now;
+    const input = SleighSync.getInput();
+    const race = SleighEngine.step(seconds, input);
+    SleighAudio.updateMotion(race, now);
+    if (isPlaying) SleighSync.publishTelemetry(race);
+
+    // A win keeps drawing the fireworks after the final score is locked.
+    if (isPlaying || SleighEngine.isCelebrating()) {
+      rafGame = requestAnimationFrame(frame);
+    }
   }
 
   SleighSync.init({ onStart: startGame, onCommand: command });
@@ -3560,6 +3591,7 @@
       startGame();
     };
     document.getElementById("resume").onclick = () => command("resume");
+    document.getElementById("first-goal").textContent = peaks[0];
     document.getElementById("start").onclick = startGame;
     document.getElementById("restart").onclick = startGame;
     window.addEventListener("keydown", event => {
