@@ -106,7 +106,7 @@ const Settings = (() => {
   const KEY = 'npa.settings.v1';
   const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const data = Object.assign(
-    { sound: true, music: false, volume: 70, sfx: 80, reduced: !!prefersReduced, vibration: true, sensitivity: 100 },
+    { sound: true, music: true, volume: 70, sfx: 80, reduced: !!prefersReduced, vibration: true, sensitivity: 100 },
     Store.get(KEY, {})
   );
   return { data, save() { Store.set(KEY, data); } };
@@ -187,7 +187,7 @@ const Sync = (() => {
    5. WEB AUDIO SYNTH (module 4, transitions, follows below)
    ========================================================================== */
 const Sfx = (() => {
-  let ac = null, master, fxGain, musicGain, musicTimer = null, step = 0, nextTime = 0, engine = null;
+  let ac = null, master, fxGain, musicGain, musicTimer = null, step = 0, nextTime = 0, engine = null, wind = null;
 
   /** Browsers only allow audio after a user gesture, so this runs on first input. */
   function init() {
@@ -251,25 +251,72 @@ const Sfx = (() => {
     unlock: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.3, 'sine', 0.2, i * 0.09))
   };
 
-  /* An original 32-step loop (bell melody over a soft bass). 0 = rest. */
+  /* Original 32-step holiday celesta & warm pad loop + alpine winter breeze (pure Web Audio). */
   const MELODY = [784,0,988,880,784,0,587,0, 659,0,784,0,880,784,659,0, 698,0,880,0,1047,988,880,0, 784,659,587,0,659,0,523,0];
   const BASS = [131,110,87,98];
+  const CHORDS = [[262,330,392], [220,262,330], [175,220,262], [196,247,294]];
+  function padTone(freq, dur, vol, when) {
+    if (!ac) return;
+    const t = ac.currentTime + when, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(900, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.32);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); f.connect(g); g.connect(musicGain);
+    o.start(t); o.stop(t + dur + 0.04);
+  }
+  function startWind() {
+    if (!ac || wind) return;
+    const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + 0.04 * (Math.random() * 2 - 1)) / 1.04; d[i] = last * 3.2; }
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), lfo = ac.createOscillator(), lfoG = ac.createGain(), g = ac.createGain();
+    src.buffer = buf; src.loop = true;
+    f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 1.4;
+    lfo.frequency.value = 0.09; lfoG.gain.value = 120;
+    g.gain.value = 0.08;
+    lfo.connect(lfoG); lfoG.connect(f.frequency);
+    src.connect(f); f.connect(g); g.connect(musicGain);
+    src.start(); lfo.start();
+    wind = { src, lfo, f, lfoG, g };
+  }
+  function stopWind() {
+    if (!wind) return;
+    try { wind.src.stop(); wind.lfo.stop(); wind.src.disconnect(); wind.lfo.disconnect(); wind.g.disconnect(); } catch {}
+    wind = null;
+  }
   function startMusic() {
+    startWind();
     nextTime = ac.currentTime + 0.1; step = 0;
     musicTimer = setInterval(() => {                       // look-ahead scheduler
+      if (document.hidden || ac.state !== 'running') { nextTime = ac.currentTime + 0.1; return; }
       while (nextTime < ac.currentTime + 0.3) {
-        const when = nextTime - ac.currentTime;
-        const n = MELODY[step % 32];
-        if (n) tone(n, 0.45, 'sine', 0.22, when, 0, musicGain);
-        if (step % 4 === 0) tone(BASS[Math.floor(step / 8) % 4] * (step % 8 ? 1.5 : 1), 0.5, 'triangle', 0.25, when, 0, musicGain);
-        nextTime += 0.23; step++;
+        const when = Math.max(0, nextTime - ac.currentTime);
+        const s32 = step % 32;
+        const n = MELODY[s32];
+        if (n) {
+          tone(n, 0.48, 'sine', 0.18, when, 0, musicGain);
+          tone(n * 2, 0.24, 'triangle', 0.045, when + 0.005, 0, musicGain);
+        }
+        if (step % 8 === 0) {
+          const chord = CHORDS[Math.floor(s32 / 8) % 4];
+          chord.forEach(cf => padTone(cf, 1.75, 0.055, when));
+        }
+        if (step % 4 === 0) tone(BASS[Math.floor(s32 / 8) % 4] * (step % 8 ? 1.5 : 1), 0.55, 'triangle', 0.2, when, 0, musicGain);
+        nextTime += 0.24; step++;
       }
     }, 100);
   }
-  function stopMusic() { clearInterval(musicTimer); musicTimer = null; }
+  function stopMusic() { clearInterval(musicTimer); musicTimer = null; stopWind(); }
 
   return {
     init, apply,
+    pauseBg(hide) {
+      if (!ac) return;
+      if (hide && ac.state === 'running') ac.suspend().catch(() => {});
+      else if (!hide && ac.state === 'suspended' && (Settings.data.sound || Settings.data.music)) ac.resume().catch(() => {});
+    },
     play(name) { if (ac && Settings.data.sound && sounds[name]) sounds[name](); },
     bell(speedRatio = 0.5) {
       if (!ac || !Settings.data.sound) return;
@@ -3840,6 +3887,7 @@ function bindGlobal() {
   // Releasing controls when focus or visibility changes prevents stuck pedals
   window.addEventListener('blur', () => { Input.release('keys'); Input.release('touch'); });
   document.addEventListener('visibilitychange', () => {
+    Sfx.pauseBg(document.hidden);
     if (document.hidden) {
       if (App.view === 'play') Host.pause(true);
     } else {
@@ -3916,7 +3964,7 @@ function runIntro(onDone) {
     elNode.classList.add('gone');
     setTimeout(finishIntro, calm ? 150 : 1050);
   });
-  elNode.querySelector('#introSkip').addEventListener('click', finishIntro);
+  elNode.querySelector('#introSkip').addEventListener('click', () => { Sfx.init(); Sfx.play('click'); finishIntro(); });
 }
 
 function init() {
