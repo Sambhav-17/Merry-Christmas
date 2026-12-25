@@ -355,7 +355,14 @@
   const nextLabel = metres => `Next Peak (${metres} m)`;
 
   const SleighSync = (() => {
-    const isController = new URLSearchParams(location.search).get("mode") === "controller";
+    // Phone Chrome hides the race when a new tab opens. Keep both roles together.
+    const phoneLayout = matchMedia("(pointer: coarse)");
+    const touchDevice = phoneLayout.matches;
+    const isController = !touchDevice && new URLSearchParams(location.search).get("mode") === "controller";
+    const phoneRadar = document.getElementById("mobile-radar");
+    const phoneAlert = document.getElementById("mobile-alert");
+    let integrated = false;
+    let lastPhoneDraw = 0;
     const role = isController ? "controller" : "game";
     const roomCode = isController ? "" : String(Math.floor(1000 + Math.random() * 9000));
 
@@ -485,7 +492,7 @@
       if (!statusEl) return;
       statusEl.classList.toggle("connected", connected);
       if (connected) statusEl.textContent = isController ? "Game linked" : "Co-pilot linked";
-      else if (!isController) statusEl.textContent = "Solo mode";
+      else if (!isController) statusEl.textContent = integrated ? "Touch controls" : "Solo mode";
       else if (!channel || location.protocol === "file:") statusEl.textContent = "Try hosted game";
       else statusEl.textContent = "Enter room code";
     }
@@ -514,8 +521,7 @@
       sendMessage({ role, type, code: roomCode, ...payload, echoAt });
     }
 
-    function drawPadRadar(radar) {
-      const canvas = document.getElementById("pad-radar");
+    function drawPadRadar(radar, canvas = document.getElementById("pad-radar")) {
       if (!canvas || !radar || !Array.isArray(radar.samples) || radar.samples.length < 2) return;
 
       const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -685,7 +691,7 @@
       } else if (radar.finishDistM != null) {
         header += ` · FINISH ${radar.finishDistM}m`;
       }
-      c.fillText(header, 8, 12);
+      c.fillText(cssW < 275 ? "RADAR +28m" : header, 8, 12);
 
       let rightText = "";
       let rightColor = "#ffd966";
@@ -696,7 +702,7 @@
         rightText = (radar.nearest.magic ? "FUEL " : "GIFT ") + Math.max(1, Math.round(radar.nearest.dx / 25)) + "m";
         rightColor = radar.nearest.magic ? "#6fffd2" : "#ffd966";
       }
-      if (radar.ghostDeltaM != null) {
+      if (radar.ghostDeltaM != null && cssW >= 300) {
         const gLabel = radar.ghostDeltaM >= 0 ? `GHOST +${radar.ghostDeltaM}m` : `GHOST ${radar.ghostDeltaM}m`;
         c.textAlign = "right";
         c.fillStyle = "#b8f6ff";
@@ -772,11 +778,12 @@
       set("hud-best-time", t.bestTime != null ? formatStageTime(t.bestTime) : "--:--.-");
       set("hud-score", String(t.score));
       set("hud-flips", String(t.flips));
-      const suggestMagnet = !activePad && t.highGiftsAhead;
+      const suggestMagnet = !activePad && !integrated && t.highGiftsAhead;
       set("stage-name", suggestMagnet ? "High gifts · Tap Magnet" : `${t.biome} · ${t.goalM} m`);
       set("race-time", timeLabel(t.elapsed));
       document.getElementById("pause").hidden = t.phase !== "running";
       if (!activePad) renderAbilityState(t, "solo");
+      document.getElementById("solo-abilities").inert = t.phase !== "running";
 
       const speed = Math.max(0, Math.round(t.speedKmh));
       set("speed-value", String(speed));
@@ -901,7 +908,7 @@
         targetCode = "";
         setPadPaired(false, reason);
       } else {
-        showConnection(false);
+        updateLayout();
       }
     }
 
@@ -1017,6 +1024,7 @@
             return;
           }
           activePad = data.pad;
+          if (integrated) updateLayout();
         }
         if (data.pad !== activePad) return;
       }
@@ -1144,6 +1152,25 @@
       document.getElementById("pad-next").onclick = () => requestAction("next");
     }
 
+    function updateLayout() {
+      integrated = phoneLayout.matches && !activePad;
+      document.body.classList.toggle("integrated", integrated);
+      // Move the original buttons so charge, shortcuts and touch handlers stay in sync.
+      const abilities = document.getElementById("solo-abilities");
+      const parent = integrated ? document.getElementById("phone-deck") : document.querySelector(".stage-wrap");
+      if (abilities.parentElement !== parent) parent.append(abilities);
+      document.querySelector("#start span:last-child").textContent = integrated ? "Play on this phone" : "Start Climb";
+      showConnection(Boolean(activePad));
+      if (integrated && latestTelemetry.radar) drawPhoneDeck(latestTelemetry);
+    }
+
+    function drawPhoneDeck(race) {
+      phoneAlert.dataset.tone = race.alertTone;
+      phoneAlert.textContent = race.alertText;
+      drawPadRadar(race.radar, phoneRadar);
+      lastPhoneDraw = performance.now();
+    }
+
     function openControllerWindow(event) {
       if (!window.matchMedia("(min-width: 760px) and (any-pointer: fine)").matches) return;
       const availLeft = screen.availLeft || 0;
@@ -1170,6 +1197,13 @@
       } else {
         document.getElementById("room-code").textContent = roomCode;
         document.getElementById("game-code").textContent = roomCode;
+        updateLayout();
+        phoneLayout.addEventListener("change", updateLayout);
+        window.addEventListener("resize", () => {
+          if (integrated && latestTelemetry.radar && !document.getElementById("game").hidden) {
+            drawPhoneDeck(latestTelemetry);
+          }
+        });
         const openLink = document.getElementById("open-controller");
         if (openLink) {
           openLink.href = "?mode=controller&room=" + roomCode;
@@ -1190,6 +1224,7 @@
       }
 
       bindControls();
+      if (touchDevice) return;
       initChannel();
       const room = new URLSearchParams(location.search).get("room");
       if (isController && channel && /^\d{4}$/.test(room)) {
@@ -1202,6 +1237,9 @@
       Object.assign(latestTelemetry, patch);
       if (!isController) {
         renderGameHud(latestTelemetry);
+        if (integrated && (force || performance.now() - lastPhoneDraw >= 80)) {
+          drawPhoneDeck(latestTelemetry);
+        }
         sendGameState("state", 0, force);
       }
     }

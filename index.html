@@ -35,26 +35,29 @@
       </div>
       <div class="edition">Reindeer Hill Climb</div>
       <h1>Sleigh<span>Sync</span></h1>
-      <p class="subtitle">Drive the sleigh. Your co-pilot spots ice, pulls in fuel and steadies jumps.</p>
+      <p class="subtitle desktop-only">Drive the sleigh. Your co-pilot spots ice, pulls in fuel and steadies jumps.</p>
 
+      <p class="subtitle phone-only">Hold Gas to climb. Watch the radar and tap Magnet to collect high gifts.</p>
       <div class="actions">
         <button id="start" type="button" class="btn-primary">
           <span class="icon-play" aria-hidden="true"></span>
           <span>Start Climb</span>
         </button>
-        <a id="open-controller" class="btn-secondary" href="?mode=controller" target="_blank" rel="noopener">
+        <a id="open-controller" class="btn-secondary desktop-only" href="?mode=controller" target="_blank" rel="noopener">
           <span class="icon-pad" aria-hidden="true"></span>
           <span>Connect Controller</span>
         </a>
       </div>
 
-      <p id="room-banner" class="room-code">
+      <p id="room-banner" class="room-code desktop-only">
         Same browser · Room <strong id="room-code">----</strong>
       </p>
       <details class="help">
         <summary>How to play</summary>
-        <p class="controls-hint">Reach the <span id="first-goal">500</span> m arch before fuel runs out. Hold <kbd>D</kbd> or → for gas, <kbd>A</kbd> or ← to brake. In the air they tilt the nose up and down. Use <kbd>Space</kbd> for turbo and <kbd>P</kbd> to pause. You can also tap the pedals.</p>
-        <p class="controls-hint">Open the controller in a second window of this browser. Keep both visible. The co-pilot watches 28 m ahead, pulls in gifts and fuel with <kbd>M</kbd> and steadies jumps with <kbd>W</kbd>. Collect the first three gifts, then use the magnet for the high gifts. In solo mode you control both abilities.</p>
+        <p class="controls-hint phone-only">Hold Gas to accelerate and Brake to slow down. In the air, Gas tips the nose up and Brake tips it down. Tap Turbo for a boost.</p>
+        <p class="controls-hint phone-only">The radar shows the next 28 m. Collect three gifts, then tap Magnet to pull in gifts and fuel. Tap Stabilize during a jump to level the sleigh.</p>
+        <p class="controls-hint desktop-only">Reach the <span id="first-goal">500</span> m arch before fuel runs out. Hold <kbd>D</kbd> or → for gas, <kbd>A</kbd> or ← to brake. In the air they tilt the nose up and down. Use <kbd>Space</kbd> for turbo and <kbd>P</kbd> to pause. You can also tap the pedals.</p>
+        <p class="controls-hint desktop-only">Open the controller in a second window of this browser. Keep both visible. The co-pilot watches 28 m ahead, pulls in gifts and fuel with <kbd>M</kbd> and steadies jumps with <kbd>W</kbd>. Collect the first three gifts, then use the magnet for the high gifts. In solo mode you control both abilities.</p>
       </details>
     </section>
 
@@ -181,6 +184,10 @@
             <button id="restart" type="button" class="btn-secondary">Replay Stage</button>
           </div>
         </div>
+      </div>
+      <div id="phone-deck" class="phone-only">
+        <canvas id="mobile-radar" width="720" height="132" aria-label="Terrain and pickups over the next 28 metres"></canvas>
+        <div id="mobile-alert" class="radar-alert"></div>
       </div>
     </section>
 

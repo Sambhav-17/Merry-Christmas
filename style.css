@@ -998,7 +998,7 @@ main {
 .controls-hint { color: #b9d6f3; }
 #controller { padding-top: 25px; }
 #pad-hud { grid-template-columns: minmax(0, 1fr); }
-#pad-radar {
+#pad-radar, #mobile-radar {
   width: 100%;
   height: auto;
   aspect-ratio: 720 / 132;
@@ -1452,9 +1452,9 @@ main {
   #controller:has(#pad-hud:not([hidden])) { width: min(100%, 820px); }
   #pad-hud { grid-template-columns: 1fr 1fr; align-items: center; }
   .pad-top-row, .pad-telemetry, .pad-actions { grid-column: 1; }
-  #pad-radar, .radar-alert, .copilot-deck { grid-column: 2; }
+  #pad-radar, #pad-alert, .copilot-deck { grid-column: 2; }
   #pad-radar { grid-row: 1; height: 35px; }
-  .radar-alert { grid-row: 2; align-self: start; }
+  #pad-alert { grid-row: 2; align-self: start; }
   .copilot-deck { grid-row: 2 / 4; align-self: end; }
   .copilot-btn { padding: 5px; }
   .copilot-title { font-size: 12px; }
@@ -1470,4 +1470,81 @@ main {
   .copilot-title { font-size: 11px; }
   .copilot-icon { width: 15px; height: 15px; }
   .pad-actions button { min-height: 36px; }
+}
+
+/* Single-tab controls. Portrait stacks the instruments under the race. */
+body:not(.integrated) .phone-only,
+.integrated .desktop-only,
+.integrated :is(.code-card, .chip-key, .pedal-key) { display: none; }
+.integrated .actions { grid-template-columns: 1fr; }
+.integrated #game { width: min(100%, 660px, max(300px, (100svh - 425px) * 16 / 9)); }
+.integrated #phone-deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#mobile-radar { height: clamp(54px, 9svh, 92px); aspect-ratio: auto; }
+#mobile-alert {
+  min-height: 32px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 4px;
+  font-size: clamp(10px, 2.9vw, 12px);
+}
+#phone-deck .solo-abilities { position: static; }
+#phone-deck .ability-chip {
+  flex: 1;
+  justify-content: center;
+  border-radius: 12px;
+  height: 46px;
+  padding: 4px;
+  font-size: clamp(10px, 2.8vw, 12px);
+  touch-action: none;
+  user-select: none;
+}
+.integrated .pedal-deck { width: min(100%, 660px); }
+.integrated .pedal { min-height: clamp(55px, 10svh, 88px); justify-content: center; }
+.integrated:has(#game:not([hidden])) main { padding-block: 4px max(6px, env(safe-area-inset-bottom)); gap: 6px; }
+@media (max-height: 680px) {
+  .integrated:has(#game:not([hidden])) .topbar { min-height: 40px; padding-block: 4px; }
+  .integrated:has(#game:not([hidden])) main { min-height: calc(100svh - 40px); }
+  .integrated .hud-sub, .integrated .pedal-tread { display: none; }
+  .integrated .hud-card { padding: 4px; }
+  .integrated #game { gap: 5px; }
+}
+/* In landscape, the instruments sit beside the track to preserve its height. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .integrated #game {
+    display: grid;
+    width: min(100%, 960px);
+    grid-template-columns: minmax(0, 1.65fr) minmax(190px, 1fr);
+    align-items: center;
+    gap: 6px;
+  }
+  .integrated .hud-bar { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+  .integrated .meters-group { grid-column: 2; }
+  .integrated .gauge-card { display: none; }
+  .integrated .stage-wrap { width: min(100%, (100svh - 178px) * 16 / 9); justify-self: center; }
+  .integrated #phone-deck { gap: 4px; }
+  .integrated #mobile-radar { height: clamp(48px, 15svh, 86px); }
+  .integrated #mobile-alert { font-size: 10px; height: 34px; }
+  #phone-deck .ability-chip { flex-direction: column; gap: 3px; height: 44px; }
+  .integrated .pedal-deck { padding-block: 0; width: min(100%, 960px); }
+  .integrated .pedal { min-height: 48px; }
+}
+
+/* Leave space for Chrome's toolbars on short phones. */
+@media (max-height: 555px) and (orientation: portrait),
+       (max-height: 315px) and (orientation: landscape) {
+  .integrated:has(#game:not([hidden])) .topbar { display: none; }
+  .integrated:has(#game:not([hidden])) main { min-height: 100svh; }
+  .integrated .hud-card { padding: 2px 4px; }
+  .integrated .gauge-card { display: none; }
+  .integrated .hud-bar { grid-template-columns: 1fr; }
+  .integrated #phone-deck { gap: 3px; }
+  .integrated #mobile-radar { height: 44px; }
+  .integrated .pedal-deck { padding: 0; }
+}
+@media (orientation: landscape) and (max-height: 315px) {
+  .integrated .stage-wrap { width: min(100%, (100svh - 136px) * 16 / 9); }
+  .integrated #paused button { font-size: 12px; padding: 4px 6px; }
+  .integrated #race-time { display: none; }
+  .integrated #pause { margin-left: auto; }
 }
