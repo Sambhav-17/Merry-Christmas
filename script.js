@@ -103,11 +103,13 @@ const Profile = (() => {
 })();
 
 const Settings = (() => {
-  const KEY = 'npa.settings.v1';
+  const KEY = 'npa.settings.v2';
   const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const legacy = Store.get('npa.settings.v1', null);
+  const saved = Store.get(KEY, null);
   const data = Object.assign(
     { sound: true, music: true, volume: 70, sfx: 80, reduced: !!prefersReduced, vibration: true, sensitivity: 100 },
-    Store.get(KEY, {})
+    saved || (legacy ? { volume: legacy.volume ?? 70, sfx: legacy.sfx ?? 80, reduced: !!legacy.reduced, vibration: legacy.vibration ?? true, sensitivity: legacy.sensitivity ?? 100 } : {})
   );
   return { data, save() { Store.set(KEY, data); } };
 })();
@@ -204,7 +206,7 @@ const Sfx = (() => {
     if (!ac) return;
     master.gain.value = s.volume / 100;
     fxGain.gain.value = s.sound ? s.sfx / 100 : 0;
-    musicGain.gain.value = s.music ? 0.35 : 0;
+    musicGain.gain.value = s.music ? 0.55 : 0;
     if (s.music && !musicTimer) startMusic();
     if (!s.music && musicTimer) stopMusic();
   }
@@ -251,17 +253,31 @@ const Sfx = (() => {
     unlock: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.3, 'sine', 0.2, i * 0.09))
   };
 
-  /* Original 32-step holiday celesta & warm pad loop + alpine winter breeze (pure Web Audio). */
-  const MELODY = [784,0,988,880,784,0,587,0, 659,0,784,0,880,784,659,0, 698,0,880,0,1047,988,880,0, 784,659,587,0,659,0,523,0];
-  const BASS = [131,110,87,98];
-  const CHORDS = [[262,330,392], [220,262,330], [175,220,262], [196,247,294]];
+  /* Public-domain Christmas "Jingle Bells" celesta & warm pad loop + alpine winter breeze (pure Web Audio). */
+  const MELODY = [
+    659,0,659,0,659,0,0,0, 659,0,659,0,659,0,0,0,
+    659,0,784,0,523,0,587,0, 659,0,0,0,0,0,0,0,
+    698,0,698,0,698,0,698,0, 698,0,659,0,659,0,659,659,
+    659,0,587,0,587,0,659,0, 587,0,0,0,784,0,0,0,
+    659,0,659,0,659,0,0,0, 659,0,659,0,659,0,0,0,
+    659,0,784,0,523,0,587,0, 659,0,0,0,0,0,0,0,
+    698,0,698,0,698,0,698,0, 698,0,659,0,659,0,659,659,
+    784,0,784,0,698,0,587,0, 523,0,0,0,0,0,0,0
+  ];
+  const BASS = [131, 131, 131, 131, 87, 131, 147, 98, 131, 131, 131, 131, 87, 131, 98, 131];
+  const CHORDS = [
+    [262,330,392], [262,330,392], [262,330,392], [262,330,392],
+    [175,220,262], [262,330,392], [147,220,294], [196,247,294],
+    [262,330,392], [262,330,392], [262,330,392], [262,330,392],
+    [175,220,262], [262,330,392], [196,247,294], [262,330,392]
+  ];
   function padTone(freq, dur, vol, when) {
     if (!ac) return;
     const t = ac.currentTime + when, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(freq, t);
     f.type = 'lowpass'; f.frequency.setValueAtTime(900, t);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.32);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.25);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(f); f.connect(g); g.connect(musicGain);
     o.start(t); o.stop(t + dur + 0.04);
@@ -275,7 +291,7 @@ const Sfx = (() => {
     src.buffer = buf; src.loop = true;
     f.type = 'bandpass'; f.frequency.value = 340; f.Q.value = 1.4;
     lfo.frequency.value = 0.09; lfoG.gain.value = 120;
-    g.gain.value = 0.08;
+    g.gain.value = 0.07;
     lfo.connect(lfoG); lfoG.connect(f.frequency);
     src.connect(f); f.connect(g); g.connect(musicGain);
     src.start(); lfo.start();
@@ -293,20 +309,20 @@ const Sfx = (() => {
       if (document.hidden || ac.state !== 'running') { nextTime = ac.currentTime + 0.1; return; }
       while (nextTime < ac.currentTime + 0.3) {
         const when = Math.max(0, nextTime - ac.currentTime);
-        const s32 = step % 32;
-        const n = MELODY[s32];
+        const s = step % 128, bar = Math.floor(s / 8);
+        const n = MELODY[s];
         if (n) {
-          tone(n, 0.48, 'sine', 0.18, when, 0, musicGain);
-          tone(n * 2, 0.24, 'triangle', 0.045, when + 0.005, 0, musicGain);
+          tone(n, 0.36, 'sine', 0.21, when, 0, musicGain);
+          tone(n * 2, 0.18, 'triangle', 0.045, when + 0.004, 0, musicGain);
         }
-        if (step % 8 === 0) {
-          const chord = CHORDS[Math.floor(s32 / 8) % 4];
-          chord.forEach(cf => padTone(cf, 1.75, 0.055, when));
+        if (step % 8 === 0) CHORDS[bar].forEach(cf => padTone(cf, 1.45, 0.05, when));
+        if (step % 4 === 0) {
+          tone(BASS[bar] * (step % 8 ? 1.5 : 1), 0.42, 'triangle', 0.19, when, 0, musicGain);
+          tone(2637, 0.05, 'sine', 0.025, when, 0, musicGain);
         }
-        if (step % 4 === 0) tone(BASS[Math.floor(s32 / 8) % 4] * (step % 8 ? 1.5 : 1), 0.55, 'triangle', 0.2, when, 0, musicGain);
-        nextTime += 0.24; step++;
+        nextTime += 0.19; step++;
       }
-    }, 100);
+    }, 90);
   }
   function stopMusic() { clearInterval(musicTimer); musicTimer = null; stopWind(); }
 
@@ -3827,6 +3843,8 @@ function decorate() {
 }
 
 function bindGlobal() {
+  // Unlock background music & SFX on the very first gesture anywhere
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => Sfx.init(), { once: true, capture: true }));
   // One delegated listener covers every navigation and play button
   document.addEventListener('click', e => {
     const nav = e.target.closest('[data-nav]'), play = e.target.closest('[data-play]');
