@@ -800,6 +800,22 @@
       if (fuelFill) fuelFill.style.width = `${fuel}%`;
       if (fuelCard) fuelCard.dataset.low = String((t.phase === "running" || t.phase === "playing") && fuel <= 25);
 
+      const progFill = document.getElementById("stage-progress-fill");
+      const progGhost = document.getElementById("stage-progress-ghost");
+      if (progFill && t.goalM) {
+        progFill.style.width = `${Math.min(100, (t.distanceM / t.goalM) * 100).toFixed(2)}%`;
+      }
+      if (progGhost && t.goalM) {
+        const delta = t.radar && t.radar.ghostDeltaM;
+        if (delta == null) {
+          progGhost.hidden = true;
+        } else {
+          const ghostM = Math.max(0, Math.min(t.goalM, t.distanceM - delta));
+          progGhost.hidden = false;
+          progGhost.style.left = `${((ghostM / t.goalM) * 100).toFixed(2)}%`;
+        }
+      }
+
       const turbo = Math.max(0, Math.min(100, Math.round(t.turboPct)));
       set("turbo-pct", `${turbo}%`);
       set("pedal-turbo-pct", t.turboActive ? "BOOST!" : `${turbo}%`);
@@ -1332,7 +1348,7 @@
     let magnetCharge, magnetTimer, stabilizeCooldown, stabilizeAssistTimer;
     let clock, accumulator, cameraY, stride, boost, nextGroup, intro;
     let winCelebrationTimer, nextFireworkIn, cachedRadar, lastRadarAt, lastRadarX;
-    let pickups, particles, labels;
+    let pickups, particles, labels, rings;
     let width, heightView, scale, dpr;
     const layers = [];
     const paths = new Map();
@@ -1737,6 +1753,7 @@
       pickups = [];
       particles = [];
       labels = [];
+      rings = [];
       populate();
       sampleRadar(true);
     }
@@ -1843,6 +1860,7 @@
           emit("gift", { points: GIFT_POINTS, streak });
         }
         for (let j = 0; j < 9; j++) spark(item.x, item.y, "gold");
+        spawnRing(item.x, item.y, item.magic ? "#42f0c2" : "#f5c451", item.magic ? 64 : 42);
       }
     }
 
@@ -1852,6 +1870,7 @@
       magnetCharge = 0;
       magnetTimer = MAGNET_DURATION;
       popup("ELF MAGNET!", sled.x + 15, sled.y - 122, "#ffe678");
+      spawnRing(sled.x, sled.y - 12, "#f5c451", 150);
       for (let j = 0; j < 18; j++) spark(sled.x, sled.y - 15, "gold");
       emit("magnet", { duration: MAGNET_DURATION });
       return true;
@@ -1868,6 +1887,7 @@
       stabilizeCooldown = STABILIZE_COOLDOWN;
       stabilizeAssistTimer = 0.36;
       popup("GYRO LEVEL!", sled.x + 15, sled.y - 122, "#7bf7ff");
+      spawnRing(sled.x, sled.y - 10, "#42f0c2", 120);
       for (let j = 0; j < 18; j++) spark(sled.x, sled.y - 10, j % 2 ? "star" : "shard");
       emit("stabilize", { angleError: err });
       return true;
@@ -1905,6 +1925,7 @@
       s.bounce = hit;
       if (hit > 0 && s.flight > 0.09) {
         impact = Math.max(impact, hit);
+        if (hit > 0.35) spawnRing(s.x, height(s.x) - 2, "#6fe3ff", 78 * hit);
         for (const side of [-1, 1]) {
           const x = s.x + side * HALF_RUNNER * Math.cos(road.angle);
           spray(x, height(x) - 2, hit);
@@ -2130,6 +2151,11 @@
       }
     }
 
+    function spawnRing(x, y, color, maxR = 72) {
+      if (still.matches) return;
+      rings.push({ x, y, color, maxR, life: 0.36, total: 0.36 });
+    }
+
     function spark(x, y, kind) {
       const snow = kind === "snow" || kind === "shard";
       const burst = kind === "gold";
@@ -2174,6 +2200,10 @@
         label.x += Math.max(0, sled.vx) * DT * 0.9;
         label.y = Math.min(label.y - 52 * DT, sled.y - 96);
         if (label.life <= 0) labels.splice(i, 1);
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].life -= DT;
+        if (rings[i].life <= 0) rings.splice(i, 1);
       }
     }
 
@@ -2833,6 +2863,18 @@
     }
 
     function effects() {
+      for (const ring of rings) {
+        const p = 1 - ring.life / ring.total;
+        const r = 10 + (ring.maxR - 10) * (1 - (1 - p) ** 2);
+        ctx.save();
+        ctx.globalAlpha = (1 - p) * 0.72;
+        ctx.strokeStyle = ring.color;
+        ctx.lineWidth = Math.max(0.8, 3.4 * (1 - p));
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, r, 0, TAU);
+        ctx.stroke();
+        ctx.restore();
+      }
       for (const p of particles) {
         ctx.globalAlpha = p.life / p.total;
         if (p.kind === "shard") {
@@ -2849,11 +2891,16 @@
       ctx.textAlign = "center";
       ctx.lineWidth = 4;
       for (const label of labels) {
+        const pop = 1 + 0.28 * Math.max(0, 1 - (1 - label.life) * 5);
+        ctx.save();
+        ctx.translate(label.x, label.y);
+        ctx.scale(pop, pop);
         ctx.globalAlpha = Math.min(1, 2 * label.life);
-        ctx.strokeStyle = "#12264a";
-        ctx.strokeText(label.text, label.x, label.y);
+        ctx.strokeStyle = "#0b162c";
+        ctx.strokeText(label.text, 0, 0);
         ctx.fillStyle = label.color;
-        ctx.fillText(label.text, label.x, label.y);
+        ctx.fillText(label.text, 0, 0);
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
     }
@@ -2873,7 +2920,20 @@
       if (FINISH_X > left - 360 && FINISH_X < left + w + 360) drawNorthPoleFinish();
       if (intro && intro.portalAlpha > 0) drawGiftBoxPortal();
       for (const item of pickups) {
-        if (item.x < left + w + 44) drawPickup(item);
+        if (item.x < left + w + 44) {
+          if (item.magnetized && magnetTimer > 0) {
+            ctx.save();
+            ctx.strokeStyle = item.magic ? "rgba(66, 240, 194, 0.45)" : "rgba(245, 196, 81, 0.48)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(sled.x + 12, sled.y - 22);
+            ctx.lineTo(item.x, item.y);
+            ctx.stroke();
+            ctx.restore();
+          }
+          drawPickup(item);
+        }
       }
       drawGhost(left, left + w);
       if (intro && intro.active && intro.t < 0.26) {
@@ -2892,6 +2952,26 @@
       effects();
       ctx.restore();
 
+      // Kinetic speed streaks when surging downhill or firing Reindeer Turbo.
+      const speedAbs = Math.abs(sled.vx);
+      if (!still.matches && (speedAbs > 430 || boost)) {
+        const intensity = clamp((speedAbs - 410) / 480 + (boost ? 0.35 : 0), 0.12, 1);
+        const streakCount = boost ? 12 : 8;
+        ctx.save();
+        ctx.strokeStyle = boost ? `rgba(111, 227, 255, ${(0.22 * intensity).toFixed(2)})` : `rgba(244, 247, 251, ${(0.16 * intensity).toFixed(2)})`;
+        ctx.lineWidth = boost ? 1.8 : 1.2;
+        for (let i = 0; i < streakCount; i++) {
+          const sx = mod(noise(i * 13) * width - clock * (720 + 260 * (i % 3)), width);
+          const sy = (0.12 + 0.76 * noise(i + 41)) * heightView;
+          const len = (36 + 74 * intensity) * (0.6 + 0.4 * noise(i + 9));
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + len, sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // Snow gusts rise and fall across the mountain without altering the race physics.
       const gust = still.matches ? 0 : (1 - Math.cos(clock * 0.55)) / 2;
       const flakes = still.matches ? 0 : 40 + Math.floor(42 * gust);
@@ -2901,6 +2981,21 @@
         const y = mod(noise(i) * heightView + clock * (19 + 42 * depth) - cameraY * 0.4, heightView);
         const r = 0.65 + depth * 1.35;
         oval(x, y, r, r, "#ffffff9c");
+      }
+
+      // Peripheral telemetry hazard edge vignette for low fuel or dangerous mid-air pitch.
+      const lowFuel = fuel <= 22;
+      const pitchWarn = !sled.grounded && Math.abs(wrap(sled.angle)) > 0.95;
+      if (phase === "running" && (lowFuel || pitchWarn)) {
+        const pulse = still.matches ? 0.24 : 0.16 + 0.14 * (0.5 + 0.5 * Math.sin(clock * 9));
+        const vig = ctx.createRadialGradient(
+          width * 0.5, heightView * 0.5, Math.min(width, heightView) * 0.34,
+          width * 0.5, heightView * 0.5, Math.max(width, heightView) * 0.72
+        );
+        vig.addColorStop(0, "rgba(232, 49, 75, 0)");
+        vig.addColorStop(1, `rgba(232, 49, 75, ${pulse.toFixed(2)})`);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, width, heightView);
       }
     }
 
@@ -3351,6 +3446,38 @@
     c.restore();
   }
 
+  const stageCallout = document.getElementById("stage-callout");
+  const landingEl = document.getElementById("landing");
+  if (SleighSync.isController || still.matches) {
+    document.body.classList.remove("intro-active");
+    document.body.classList.add("intro-settled");
+  }
+  if (landingEl && !SleighSync.isController && window.matchMedia("(pointer: fine)").matches) {
+    landingEl.addEventListener("pointermove", e => {
+      if (still.matches) return;
+      const rect = landingEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      landingEl.style.setProperty("--mx", ((e.clientX - rect.left) / rect.width).toFixed(3));
+      landingEl.style.setProperty("--my", ((e.clientY - rect.top) / rect.height).toFixed(3));
+    });
+  }
+  if (stageCallout) {
+    stageCallout.addEventListener("animationend", () => {
+      stageCallout.hidden = true;
+      stageCallout.dataset.show = "false";
+    });
+  }
+  function showStageCallout(stageIdx, biome) {
+    if (!stageCallout || still.matches) return;
+    document.getElementById("callout-kicker").textContent = `STAGE 0${stageIdx + 1}`;
+    document.getElementById("callout-title").textContent = String(biome || "").toUpperCase();
+    document.getElementById("callout-goal").textContent = `TARGET ${peaks[stageIdx]} M`;
+    stageCallout.hidden = false;
+    stageCallout.dataset.show = "false";
+    void stageCallout.offsetWidth;
+    stageCallout.dataset.show = "true";
+  }
+
   function setIntroLabel(done) {
     const label = done ? "Replay intro" : "Skip intro";
     if (introToggle.textContent !== label) introToggle.textContent = label;
@@ -3364,6 +3491,7 @@
     oldFrame.drawImage(hero, 0, 0);
     dissolve = now;
     startAt = replay ? now : now - settleAt * 1000;
+    document.body.classList.toggle("intro-settled", !replay);
     setIntroLabel(!replay);
   });
 
@@ -3441,6 +3569,9 @@
     if (heroRunning && !document.getElementById("landing").hidden) {
       if (startAt === null) startAt = now;
       const age = quiet ? settleAt : Math.max(0, (now - startAt) * 0.001);
+      if (age >= 1.45 && !document.body.classList.contains("intro-settled")) {
+        document.body.classList.add("intro-settled");
+      }
       setIntroLabel(age >= settleAt);
       drawHeroPreview(preview, hero.width, hero.height, age);
       if (dissolve !== null) {
@@ -3513,6 +3644,7 @@
     else if (type === "lowFuel") SleighAudio.play("lowFuel");
     else if (type === "over") {
       isPlaying = false;
+      if (stageCallout) stageCallout.hidden = true;
       SleighAudio.setActiveLoop(false);
       SleighSync.clearInputs();
       const won = delivered(details);
@@ -3561,6 +3693,7 @@
       rafGame = requestAnimationFrame(frame);
     }
     const snap = SleighEngine.pause(frozen);
+    if (frozen && stageCallout) stageCallout.hidden = true;
     document.getElementById("paused").hidden = !frozen;
     document.getElementById("controls").inert = frozen;
     lastFrame = performance.now();
@@ -3594,6 +3727,7 @@
     const initial = SleighEngine.start(board, {
       stage: selectedStage, best: bestScore, bestDist, onEvent: handleEngineEvent
     });
+    showStageCallout(selectedStage, initial.biome);
     SleighSync.publishTelemetry(initial, true);
 
     cancelAnimationFrame(rafGame);

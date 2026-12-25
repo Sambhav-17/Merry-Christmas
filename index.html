@@ -3,18 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>SleighSync · Reindeer Hill Climb</title>
+  <title>SleighSync · Polar Night Stage</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="script.js"></script>
 </head>
-<body>
+<body class="intro-active">
   <canvas id="scenery" aria-hidden="true"></canvas>
-  <div class="fairy-wire sky-wire" aria-hidden="true"></div>
 
   <header class="topbar">
     <div class="brand">
-      <span class="gift-badge" aria-hidden="true"></span>
-      <span class="brand-name">Frostbyte</span>
+      <svg class="studio-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path class="mark-hex" d="M16 2.5 27.7 9.2v13.6L16 29.5 4.3 22.8V9.2z" />
+        <path class="mark-core" d="M16 7v18M8.5 11.5l15 9M23.5 11.5l-15 9" />
+        <path class="mark-star" d="M16 11.5 17.5 14.5 20.5 16 17.5 17.5 16 20.5 14.5 17.5 11.5 16 14.5 14.5z" />
+      </svg>
+      <div class="brand-lockup">
+        <span class="brand-name">FROSTBYTE</span>
+        <span class="brand-sub">POLAR MOTORSPORT</span>
+      </div>
     </div>
     <div class="header-right">
       <button id="mute" type="button" class="pill-btn" aria-pressed="false" title="Toggle sound">
@@ -26,39 +32,65 @@
   </header>
 
   <main>
-    <!-- SCREEN 1A: LANDING -->
-    <section id="landing" class="glass-panel hero-card">
-      <div class="fairy-wire" aria-hidden="true"></div>
-      <div class="snow-window">
+    <!-- SCREEN 1A: CINEMATIC STUDIO LANDING -->
+    <section id="landing" class="hero-stage">
+      <div class="cinema-frame">
         <canvas id="hero" width="1280" height="512" aria-hidden="true"></canvas>
+        <div class="cinema-vignette" aria-hidden="true"></div>
+        <div class="cinema-reticles" aria-hidden="true">
+          <span class="reticle-tag">STAGE 01 · POLAR RIDGE</span>
+          <span class="reticle-tag">120 HZ PHYSICS · DUAL-SCREEN</span>
+        </div>
+        <div class="intro-slate" aria-hidden="true">
+          <svg class="slate-crest" viewBox="0 0 64 64">
+            <path class="slate-ring" d="M32 5 A27 27 0 1 1 31.9 5" />
+            <path class="slate-runner" d="M12 43 H44 Q55 43 54 31" />
+            <path class="slate-spark" d="M32 14 L35.5 24.5 L46 28 L35.5 31.5 L32 42 L28.5 31.5 L18 28 L28.5 24.5 Z" />
+          </svg>
+          <span class="slate-kicker">FROSTBYTE INTERACTIVE PRESENTS</span>
+        </div>
         <button type="button" id="intro-toggle" aria-controls="hero" hidden>Skip intro</button>
       </div>
-      <div class="edition">Reindeer Hill Climb</div>
-      <h1>Sleigh<span>Sync</span></h1>
-      <p class="subtitle desktop-only">Drive the sleigh. Your co-pilot spots ice, pulls in fuel and steadies jumps.</p>
 
-      <p class="subtitle phone-only">Hold Gas to climb. Watch the radar and tap Magnet to collect high gifts.</p>
-      <div class="actions">
-        <button id="start" type="button" class="btn-primary">
-          <span class="icon-play" aria-hidden="true"></span>
-          <span>Start Climb</span>
-        </button>
-        <a id="open-controller" class="btn-secondary desktop-only" href="?mode=controller" target="_blank" rel="noopener">
-          <span class="icon-pad" aria-hidden="true"></span>
-          <span>Connect Controller</span>
-        </a>
+      <div class="hero-dock">
+        <div class="hero-brand-row">
+          <svg class="sleigh-emblem" viewBox="0 0 44 28" aria-hidden="true">
+            <path class="emblem-runner" d="M4 22 H31 Q40 22 40 13" />
+            <path class="emblem-body" d="M8 10 Q18 16 29 11 L33 5 L37 7 L34 17 H12 Z" />
+            <circle class="emblem-beacon" cx="39" cy="6" r="2.3" />
+          </svg>
+          <span class="edition">Reindeer Hill Climb · Dual-Screen Stage</span>
+        </div>
+
+        <h1>Sleigh<span>Sync</span></h1>
+
+        <p class="subtitle desktop-only">Drive the ridge. Your co-pilot tracks ice on the 28 m radar, pulls high gifts, and levels mid-air jumps.</p>
+        <p class="subtitle phone-only">Hold Gas to climb. Watch the 28 m radar and fire Magnet for high gifts.</p>
+
+        <div class="actions">
+          <button id="start" type="button" class="btn-primary">
+            <span class="icon-play" aria-hidden="true"></span>
+            <span>Start Climb</span>
+          </button>
+          <a id="open-controller" class="btn-secondary desktop-only" href="?mode=controller" target="_blank" rel="noopener">
+            <span class="icon-pad" aria-hidden="true"></span>
+            <span>Connect Controller</span>
+          </a>
+        </div>
+
+        <div class="hero-meta">
+          <p id="room-banner" class="room-code desktop-only">
+            Same browser · Room <strong id="room-code">----</strong>
+          </p>
+          <details class="help">
+            <summary>Controls &amp; Brief</summary>
+            <p class="controls-hint phone-only">Hold Gas to climb and Brake to slow down. In mid-air, Gas pitches the nose up and Brake pitches down. Tap Turbo for a boost.</p>
+            <p class="controls-hint phone-only">The 28 m radar highlights ice, peaks, and gifts. Collect three gifts to charge Magnet, and tap Stabilize during jumps to level out.</p>
+            <p class="controls-hint desktop-only">Reach the <span id="first-goal">500</span> m summit before fuel runs dry. Hold <kbd>D</kbd> / → for gas, <kbd>A</kbd> / ← to brake or pitch, <kbd>Space</kbd> for turbo, and <kbd>P</kbd> to pause.</p>
+            <p class="controls-hint desktop-only">Open the Co-pilot console in a second window of this browser. Keep both visible: the co-pilot watches 28 m ahead, triggers Magnet (<kbd>M</kbd>), and fires Gyro-Stabilize (<kbd>W</kbd>). Solo mode enables both locally.</p>
+          </details>
+        </div>
       </div>
-
-      <p id="room-banner" class="room-code desktop-only">
-        Same browser · Room <strong id="room-code">----</strong>
-      </p>
-      <details class="help">
-        <summary>How to play</summary>
-        <p class="controls-hint phone-only">Hold Gas to accelerate and Brake to slow down. In the air, Gas tips the nose up and Brake tips it down. Tap Turbo for a boost.</p>
-        <p class="controls-hint phone-only">The radar shows the next 28 m. Collect three gifts, then tap Magnet to pull in gifts and fuel. Tap Stabilize during a jump to level the sleigh.</p>
-        <p class="controls-hint desktop-only">Reach the <span id="first-goal">500</span> m arch before fuel runs out. Hold <kbd>D</kbd> or → for gas, <kbd>A</kbd> or ← to brake. In the air they tilt the nose up and down. Use <kbd>Space</kbd> for turbo and <kbd>P</kbd> to pause. You can also tap the pedals.</p>
-        <p class="controls-hint desktop-only">Open the controller in a second window of this browser. Keep both visible. The co-pilot watches 28 m ahead, pulls in gifts and fuel with <kbd>M</kbd> and steadies jumps with <kbd>W</kbd>. Collect the first three gifts, then use the magnet for the high gifts. In solo mode you control both abilities.</p>
-      </details>
     </section>
 
     <!-- SCREEN 1B: GAME STAGE -->
@@ -82,14 +114,14 @@
           </div>
         </div>
 
-        <!-- Animated Speedometer Arc Gauge -->
+        <!-- Telemetry Speedometer Arc Gauge -->
         <div class="hud-card gauge-card" aria-label="Speedometer">
           <svg class="speedo-svg" viewBox="0 0 120 74" aria-hidden="true">
             <defs>
               <linearGradient id="speedoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#6fffd2" />
-                <stop offset="60%" stop-color="#ffd966" />
-                <stop offset="100%" stop-color="#ff4f6d" />
+                <stop offset="0%" stop-color="#42f0c2" />
+                <stop offset="60%" stop-color="#f5c451" />
+                <stop offset="100%" stop-color="#e8314b" />
               </linearGradient>
             </defs>
             <path class="speedo-track" d="M 14 62 A 46 46 0 0 1 106 62" />
@@ -136,6 +168,17 @@
         <canvas id="board" width="960" height="540"
           aria-label="SleighSync Reindeer Hill Climb canvas. Use Brake, Gas, Turbo, Magnet, and Stabilize controls."></canvas>
 
+        <div class="stage-progress" aria-hidden="true">
+          <div id="stage-progress-fill" class="stage-progress-fill"></div>
+          <div id="stage-progress-ghost" class="stage-progress-ghost" hidden></div>
+        </div>
+
+        <div id="stage-callout" class="stage-callout" aria-hidden="true" hidden>
+          <span id="callout-kicker">STAGE 01</span>
+          <strong id="callout-title">FROSTPINE VALLEY</strong>
+          <em id="callout-goal">TARGET 500 M</em>
+        </div>
+
         <div id="solo-abilities" class="solo-abilities" aria-label="Co-Pilot Abilities">
           <button id="solo-magnet" type="button" class="ability-chip chip-magnet" data-ready="false" data-active="false"
             aria-label="Elf Gift Magnet (M)">
@@ -159,8 +202,10 @@
           <span id="race-time" role="timer"></span>
           <button type="button" id="pause" aria-keyshortcuts="P Escape">Pause</button>
         </div>
+
         <div id="paused" role="dialog" aria-labelledby="pause-heading" hidden>
-          <h2 id="pause-heading">Paused</h2>
+          <span class="pause-kicker">TELEMETRY HOLD</span>
+          <h2 id="pause-heading">Climb Paused</h2>
           <button type="button" id="resume" class="btn-primary">Resume</button>
           <button type="button" id="retry" class="btn-secondary">Restart climb</button>
         </div>
@@ -168,10 +213,11 @@
         <div id="over" class="glass-overlay" role="dialog" aria-labelledby="over-title"
              aria-describedby="over-reason" data-result="down" hidden>
           <canvas id="delivery-sparks" width="960" height="540" aria-hidden="true" hidden></canvas>
-          <div class="over-card glass-panel">
-            <div class="fairy-wire" aria-hidden="true"></div>
-            <div id="over-reason" class="over-badge">Run Complete</div>
-            <h2 id="over-title">Sleigh Down!</h2>
+          <div class="over-card telemetry-modal">
+            <div class="modal-head">
+              <div id="over-reason" class="over-badge">Run Complete</div>
+              <h2 id="over-title">Sleigh Down!</h2>
+            </div>
             <div class="over-stats">
               <div><span>Run time</span><strong id="over-time"></strong></div>
               <div><span>Best time</span><strong id="over-pb"></strong></div>
@@ -180,11 +226,14 @@
               <div><span>Score</span><strong id="over-score">0</strong></div>
               <div><span>Flips</span><strong id="over-flips">0</strong></div>
             </div>
-            <button id="next" type="button" class="btn-primary" hidden></button>
-            <button id="restart" type="button" class="btn-secondary">Replay Stage</button>
+            <div class="over-actions">
+              <button id="next" type="button" class="btn-primary" hidden></button>
+              <button id="restart" type="button" class="btn-secondary">Replay Stage</button>
+            </div>
           </div>
         </div>
       </div>
+
       <div id="phone-deck" class="phone-only">
         <canvas id="mobile-radar" width="720" height="132" aria-label="Terrain and pickups over the next 28 metres"></canvas>
         <div id="mobile-alert" class="radar-alert"></div>
@@ -192,18 +241,19 @@
     </section>
 
     <!-- SCREEN 2: SMART CONTROLLER DASHBOARD (?mode=controller) -->
-    <section id="controller" class="glass-panel controller-shell" hidden>
-      <div class="fairy-wire" aria-hidden="true"></div>
-      <div class="edition">SleighSync</div>
-      <h2>Co-pilot</h2>
+    <section id="controller" class="controller-shell telemetry-modal" hidden>
+      <div class="console-header">
+        <span class="edition">SleighSync Telemetry</span>
+        <h2>Co-pilot Console</h2>
+      </div>
 
       <form id="pair-form" novalidate>
-        <p class="pair-desc">Enter the four digits from the game window. Keep both windows visible in the same browser on this device.</p>
+        <p class="pair-desc">Enter the 4-digit room code displayed on the main stage window.</p>
         <div class="pair-row">
           <input id="code-input" type="text" inputmode="numeric" maxlength="4"
             pattern="[0-9]{4}" placeholder="0000" autocomplete="off"
             aria-label="4-digit room code" required>
-          <button id="connect" type="submit" class="btn-primary">Connect</button>
+          <button id="connect" type="submit" class="btn-primary">Link</button>
         </div>
         <p id="pair-msg" role="status"></p>
       </form>
@@ -289,6 +339,7 @@
     <!-- SHARED TACTILE PEDAL DECK -->
     <div id="controls" class="pedal-deck" hidden>
       <button id="pedal-brake" type="button" class="pedal pedal-brake" aria-label="Brake or Reverse (Left / A)">
+        <span class="pedal-led" aria-hidden="true"></span>
         <span class="pedal-key">A / ←</span>
         <span class="pedal-plate">
           <span class="pedal-tread" aria-hidden="true"></span>
@@ -299,12 +350,14 @@
       <button id="pedal-turbo" type="button" class="pedal pedal-turbo" data-ready="true" data-active="false"
         aria-label="Reindeer Turbo (Space)">
         <span class="turbo-ring" aria-hidden="true"></span>
+        <span class="pedal-led" aria-hidden="true"></span>
         <span class="pedal-key">SPACE</span>
         <span class="pedal-title">TURBO</span>
         <span id="pedal-turbo-pct" class="turbo-sub">100%</span>
       </button>
 
       <button id="pedal-gas" type="button" class="pedal pedal-gas" aria-label="Gas Throttle (Right / D)">
+        <span class="pedal-led" aria-hidden="true"></span>
         <span class="pedal-key">D / →</span>
         <span class="pedal-plate">
           <span class="pedal-tread" aria-hidden="true"></span>
