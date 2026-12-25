@@ -116,4 +116,4 @@ Verified locally with Brave (`headless=new` & live T3 Code preview) and `node --
 
 - **Framerate & Timing**: Measured `60 FPS` (`avgMs: 16.67`, `maxMs: 17.7`) across Opening `#intro`, Home, and Active Driving (`1280×800`) in the live preview.
 - **Cross-Device Layouts**: Tested `1440×900`, `1280×800`, `768×1024`, `1024×768`, `390×844`, `360×800`, `844×390`, and `568×320` landscape with zero horizontal overflow (`overflowX: false`) and unclipped pause overlay controls (`btnsFit: true`). *(Physical mobile devices untested.)*
-- **Controls, Pairing & Compliance**: Verified Gas, Brake, Turbo, Magnet, Stabilizer, Pause/Resume/Restart, Music toggle cycle, Two-Screen pairing + live telemetry, `file://` direct opening, and zero external dependencies or console errors.
+- **Controls, Pairing & Compliance**: Verified Gas, Brake, Turbo, Magnet, Stabilizer, Pause/Resume/Restart, Music toggle cycle, Two-Screen pairing + live telemetry, `file://` direct opening, and zero external dependencies or console errors..
