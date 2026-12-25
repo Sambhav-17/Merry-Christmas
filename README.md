@@ -1,425 +1,330 @@
-# North Pole Arcade
+# SleighSync · Reindeer Hill Climb
 
-**Team ConQueror · B/STACK GAME-I-THON Christmas Edition · PS 6 — Two Screens**
+**Can you spot the ice before Santa reaches it?** One player drives the sleigh over snowy hills. A teammate watches the next 28 metres on a second screen, calls out fuel and ice, and helps level the sleigh before a rough landing.
 
-**Can you get Santa to the workshop faster without burning through the fuel you need to finish?** One browser window draws the hills. A second becomes a gamepad with live gauges. Watch the next slope, choose when to boost and use the same pedals to level the sleigh before it lands.
-
-```mermaid
-flowchart LR
-    R["Sleigh remote<br/>Brake · Turbo · Gas"] -->|Pedals| G["North Pole Climber<br/>800 m to the workshop"]
-    G -->|Live readings| S["Remote dashboard<br/>Speed · Fuel · Gifts · Score"]
-    classDef primary fill:#102b50,stroke:#102b50,color:#fff
-    classDef accent fill:#d8f5ee,stroke:#14836d,color:#07493d
-    class G primary
-    class R,S accent
-```
+**Team ConQueror** · Frostbyte · GAME-I-THON Christmas Edition · PS 6 — Two Screens
 
 <p align="center">
-  <a href="https://merry-chrismass-chi.vercel.app/"><strong>Open the arcade</strong></a> &nbsp; · &nbsp;
-  <a href="https://merry-chrismass-chi.vercel.app/?mode=game">Race demo</a> &nbsp; · &nbsp;
-  <a href="https://merry-chrismass-chi.vercel.app/?mode=controller">Sleigh remote</a> &nbsp; · &nbsp;
-  <a href="https://github.com/Sambhav-17/merry-chrismass/tree/main">Game source</a> &nbsp; · &nbsp;
-  <a href="#run-locally">Run locally</a>
+  <a href="https://merry-chrismass-chi.vercel.app/"><strong>Play SleighSync</strong></a> &nbsp; · &nbsp;
+  <a href="https://merry-chrismass-chi.vercel.app/?mode=controller">Open co-pilot window</a> &nbsp; · &nbsp;
+  <a href="https://github.com/Sambhav-17/merry-chrismass/tree/main">Three-file submission</a>
 </p>
 
-[The challenge](#make-the-last-climb) · [Player journey](#player-journey) · [Demo](#try-the-demo) · [Architecture](#architecture) · [Game physics](#game-physics) · [Controller API](#controller-api-reference) · [Reproduce](#reproduce-the-results) · [Live changes](#questions-for-the-team)
+[Try the demo](#try-the-demo) · [Controls](#controls) · [Architecture](#architecture) · [Pairing](#how-the-tabs-talk) · [Physics](#inside-one-frame) · [Replay](#race-your-best-run) · [Test checklist](#test-checklist)
 
-## Make the last climb
+## One delivery, two views
 
-Imagine the fuel gauge reads **24%**. The next can is just beyond a ridge. Do you hold Turbo, stay on Gas or coast down the other side?
+Imagine the sleigh has just left a ridge. The driver sees Santa pitching forward. The co-pilot sees a fuel flask ahead and a tilt warning. Should they pull the flask closer or rescue the landing first?
 
-| Input held for one second | Fuel used | Fuel left from 24 | What changes |
-| --- | ---: | ---: | --- |
-| Coast | 1 | 23 | Momentum carries the sleigh. Rolling resistance slows it down. |
-| Gas | 8 | 16 | The wheels drive uphill. In the air the nose rises. |
-| Turbo | 16 | 8 | On the ground the engine pushes harder and can accelerate to a higher speed. |
-
-These are [fuel calculations](./script.js#L992-L997) for one second of active simulation without a pickup. A [fuel can](./script.js#L1030-L1035) adds 36 units up to a full tank of 100. The best choice depends on the slope. Boosting while airborne still costs fuel, but the [engine applies drive only on the ground](./script.js#L937-L952).
-
-**For the driver**, the immediate problem is landing. Release Gas when the nose rises too far and tap Brake to tip forward. **For a teammate**, the remote offers a different job. Watch fuel and speed, call out the remaining reserve and apply Turbo when the wheels touch down. Either player can operate the pedals.
-
-| Decision | What the game rewards | What to watch |
-| --- | --- | --- |
-| Take the direct line | 2 points per whole metre of progress | Reversing and covering the same ground again earns no extra distance points. |
-| Reach for a gift | 50 points per gift | A high jump may carry you past the next fuel can. |
-| Complete a flip | 200 points per qualifying rotation | The landing angle matters as much as the rotation. |
-| Break a tree | 25 points | The hit reduces horizontal speed by 10%. |
-| Finish with fuel | 1,000 points plus 10 per rounded fuel unit | Keeping 20 extra units is worth the same as one flip. |
-
-> **Scope of the demo**
->
-> Both windows run in the same browser profile on one device. They can sit side by side or on separate monitors. The four-character room code selects a local game. It does not connect a phone to a laptop over the internet. All four games also work with a single window.
-
-## Player journey
+**Use the stabilizer while airborne.** It reduces the angle error and spin before the runners touch down. If the magnet is charged, use it to pull the flask closer. While paired, only the co-pilot can trigger these two abilities. Both players can still drive. When the controller disconnects, the driver regains the abilities.
 
 ```mermaid
 flowchart TD
-    A["Open North Pole Arcade"] --> B{"Choose a game"}
-    B --> C["Climber or Gift Catcher"]
-    B --> D["Snowball Pop or Ornament Memory"]
-    C --> E{"Use a second window?"}
-    E -->|Yes| F["Open controller and confirm the room"]
-    E -->|No| G["Use local controls"]
-    F --> H["Start game"]
-    G --> H
-    D --> H
-    H --> I{"How did the run end?"}
-    I -->|Finish or timeout| J["Review score and personal best"]
-    I -->|Crash or stall| J
-    J --> K["Check records and achievements"]
-    K -->|Play again| H
-    K -->|Switch games| B
-    classDef start fill:#102b50,stroke:#102b50,color:#fff
-    classDef review fill:#e0f3ff,stroke:#1574bb,color:#092754
-    classDef hold fill:#fff0db,stroke:#b75b19,color:#773708
-    classDef result fill:#d8f5ee,stroke:#14836d,color:#07493d
-    class A,H start
-    class B,E,F review
-    class I hold
-    class J,K result
+    A[Open SleighSync] --> B{How are you playing?}
+    B -->|Solo| C[Use keys or touch pedals]
+    B -->|Two screens| D[Select Connect Controller to pair automatically]
+    C --> E[Start Climb]
+    D --> E
+    E --> F[Drop from the gift portal]
+    F --> G[Drive, collect gifts and manage fuel]
+    G --> H{What happens next?}
+    H -->|Still racing| G
+    H -->|Crash or empty tank| I[Review the result]
+    I -->|Play Again| E
+    H -->|Cross the arch| J[Delivery Complete]
+    J -->|Replay this distance| E
+    J -->|Another peak available| K[Choose the longer course]
+    K --> E
+    classDef default fill:#E7F8FF,stroke:#00A9DF,color:#002970
+    classDef emphasis fill:#002970,stroke:#00BAF2,color:#FFFFFF
+    class A,E,J emphasis
 ```
 
-### Try the demo
+The first finish is **500 m**. Next Peak starts a fresh run from zero with a **1,000 m** target, then **1,500 m**. Each goal has its own fastest run. The longer courses carry the sleigh from Frostpine Valley through Glacial Ice Ridge toward Aurora Summit.
 
-1. **Start with one screen.** [Open the race](https://merry-chrismass-chi.vercel.app/?mode=game), choose **Start game** and hold **D** or **Gas**. Watch the suspension compress as the front wheels meet the first slope.
-2. **Add the remote.** Select **Open controller** below the race. Keep the game visible alongside the pop-up. Wait for **Connected to game**. If you opened the remote separately, enter the four-character code shown on the game screen.
-3. **Hand over control.** Release the keyboard and hold **Right pedal** on the remote. Compare the rising speed and falling fuel on both screens. Hold **Turbo** briefly while climbing.
-4. **Test the return path.** Press **Pause** on the remote and look for **Paused** on both screens. Select **Restart**. Check that distance, gifts and score reset and the tank refills.
-5. **Try the same controller in a different game.** From **Games**, choose **Gift Catcher**. Left and right now move the sleigh across the screen. Catch five gifts in a row and watch the multiplier change on the fifth catch.
+## Try the demo
 
-<details>
-<summary>All four games, keyboard shortcuts and touch controls</summary>
+Open **index.html** directly and select **Start Climb**. No installation or build step is required. Open **How to play** to see the controls. For a two-person demonstration, use the same browser profile on one device.
 
-| Game | Goal | Controls |
+1. Select **Connect Controller**. The new window receives the four-digit room code automatically. Check that the game says **Co-pilot linked**.
+2. If opening the controller separately, append `?mode=controller` to the game URL, enter the four digits from the game and choose **Connect**.
+3. Keep both windows visible side by side. Hiding the game tab pauses the race. The desktop popup can be moved to another monitor.
+4. Start from the controller. Hold **Gas** after the gift portal opens. Watch the distance increase in both windows. Pause from one window and resume from the other.
+5. Collect three gifts, activate the magnet near a pickup and use the gyro on a jump. Finish the course and replay it. Slow down to see the fastest ghost pull ahead.
+
+**If pairing fails**, check that the windows share a browser profile and origin (scheme, host and port). Local file handling varies by browser. Try the hosted game or serve the directory locally with the optional command below, then open [the local game](http://127.0.0.1:8000/index.html) and connect from there.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+This command only serves static files. The game and controller communicate inside the browser. A phone and a separate PC cannot pair through this mechanism.
+
+### Controls
+
+| Action | Keyboard | What to watch |
 | --- | --- | --- |
-| North Pole Climber | Reach the workshop at 800 m. Land flips for bonus points. | Right or D for gas, Left or A to brake or reverse, Space, W or Up for turbo. Touch players can use the pedals. |
-| Gift Catcher | Catch gifts for 60 seconds. Every five consecutive catches raise the multiplier, up to 5×. Avoid coal. | Move with Left and Right, A and D, a mouse or a finger. Press Space to boost. |
-| Snowball Pop | Hit targets before they melt. Keep a streak going for 60 seconds without hitting coal. | Tap or click a target, or aim with the arrow keys and throw with Space. |
-| Ornament Memory | Match eight pairs in as few moves as possible. Faster finishes earn more points. | Select cards by touch or mouse, or move with the arrow keys and flip with Enter or Space. |
+| Gas | D or → | Accelerate on snow. In the air, the pedals affect rotation. |
+| Brake | A or ← | Slow down, then reverse gently. Ice reduces braking. |
+| Turbo | Space | Start with at least 20% charge and release Brake. Boost drains 30 percentage points per second. |
+| Elf Gift Magnet | M | Pull nearby gifts and fuel for 4.5 seconds when charged. |
+| Stabilize | W or ↑ | Correct an airborne tilt. The next use takes 7 seconds to recharge. |
+| Pause or resume | P or Esc | Freeze the race clock, physics and fuel use. |
 
-Select **Games** to switch challenges. Each game shows its controls before you select **Start game**. During play, use **P** to pause and **R** to restart.
+Touch users can hold the on-screen pedals and tap ability buttons. When linked, use **M** and **W** in the controller window. The main window hides its ability buttons and ignores local ability shortcuts. The gyro shows **IN AIR** until the sleigh is airborne after the intro, **READY** when usable, and a countdown while recharging.
 
-The two-window controls are available for Climber and Gift Catcher. Snowball Pop uses the point you aim at. Ornament Memory uses the card you select.
-
-</details>
-
-### What each screen answers
-
-| Screen | Player question | Implementation |
-| --- | --- | --- |
-| Home | What can I play today? | [Hub](./script.js#L2223-L2329) shows the game cards and your best score for each game. |
-| Game | What do I do next? | [Host](./script.js#L1790-L1840) shows instructions, the active play surface, controls and live counters. |
-| Remote | Did my input reach the race? | [Pair](./script.js#L2042-L2057) displays speed, fuel, gifts, score and game status from the other window. |
-| Results | Why did I earn this score? | [Results](./script.js#L1841-L1867) combines game-specific statistics with your personal best. |
-| Achievements | What should I attempt next? | [Eight badges](./script.js#L1657-L1666) include First Flight for reaching the workshop and Christmas Legend for playing all four games. |
-| Settings | Can I reduce movement or sound? | [Settings](./index.html#L110-L125) offers volume controls and reduced motion, which removes shake and falling snow. |
+**Restart climb** in the main pause panel resets the current attempt immediately. After a finish, replay the same stage to chase a faster time or select the next peak if one is available.
 
 ## Architecture
 
-The same HTML file opens in two roles. The game window calculates the score and draws the world. The controller sends button states and displays the game’s reply. Both players see the outcome of one simulation.
+One HTML page serves two roles. The query string selects the role at startup. The game window owns the simulation and score. The controller sends actions and displays a summary of the race, called a **snapshot**.
 
 ```mermaid
-flowchart TB
-    Remote["Controller window · Pair"] <-->|"Input and live readings"| Bus["Sync · BroadcastChannel or storage events"]
-    subgraph Game["Game window"]
-        Bus --> Input["Input · keyboard, pointer and remote"]
-        Input --> Host["Host · frame loop and run state"]
-        Host --> Games["Climber · Catcher · Snowball · Memory"]
-        Games --> View["Canvas, cards and audio"]
-        Games --> Results["Score and badges"]
-        Host -->|Telemetry| Bus
+flowchart LR
+    subgraph Pad[Controller window]
+        P[Pedals and buttons]
+        R[Radar and gauges]
     end
-    Results --> Profile[("Local records and achievements")]
-    classDef primary fill:#102b50,stroke:#102b50,color:#fff
-    classDef accent fill:#d8f5ee,stroke:#14836d,color:#07493d
-    class Remote,Host,Profile primary
-    class Games,Bus accent
+    subgraph Game[Game window]
+        L[Local keys and touch] --> S[SleighSync]
+        S -->|Merged controls| E[SleighEngine]
+        E -->|Snapshot| S
+        E --> V[Canvas scene]
+        E -->|Events and motion| A[SleighAudio]
+        E -->|Best finish| B[(Browser storage)]
+    end
+    P -->|Pedals and commands| S
+    S -->|State and radar| R
+    classDef default fill:#E7F8FF,stroke:#00A9DF,color:#002970
+    classDef emphasis fill:#002970,stroke:#00BAF2,color:#FFFFFF
+    class S,E emphasis
 ```
 
 ### Technology stack
 
-| Technology | Role in the arcade | Where to inspect |
+| Technology | Where to look | What it does here |
 | --- | --- | --- |
-| HTML5 and CSS | Navigation, responsive controls, the ornament logo, animations and reduced motion | [Page structure](./index.html) · [Styles](./style.css) |
-| Vanilla JavaScript | One game host manages start, pause, restart and results for four separate games | [Climber](./script.js#L857) · [Catcher](./script.js#L1248) · [Snowball](./script.js#L1384) · [Memory](./script.js#L1567) |
-| Canvas 2D and DOM buttons | Draws terrain, characters and particles. Memory uses focusable cards for keyboard play. | [Game surfaces](./script.js#L1790-L1807) |
-| requestAnimationFrame | Schedules drawing with the browser. The game caps canvas pixel density at 2× to limit rendering work. | [Canvas sizing](./script.js#L1705-L1712) · [Frame loop](./script.js#L1744-L1762) |
-| Keyboard and Pointer Events | Maps keys, mouse and touch to game actions | [Input](./script.js#L818-L842) · [Controls](./script.js#L2528-L2569) |
-| BroadcastChannel and storage events | Carries commands and live readings between windows, with a fallback when the channel is unavailable | [Sync](./script.js#L154-L210) |
-| Web Audio API | Generates sound effects and engine feedback in the browser | [Sound](./script.js#L214-L318) |
-| localStorage and sessionStorage | Saves scores and preferences locally and remembers the room for the tab | [Profile](./script.js#L72-L147) · [Room](./script.js#L2117-L2130) |
-| Vercel | Serves the same three static files that run locally | [Live arcade](https://merry-chrismass-chi.vercel.app/) |
+| HTML5 | [index.html](./index.html) | Defines the landing screen, room form, canvases, pedals, pause and result panels. The deferred script runs after the HTML is parsed. |
+| CSS | [style.css](./style.css) | Positions the dashboard, adapts the controls to narrow and landscape screens, animates decorations and handles reduced-motion preferences. |
+| Vanilla JavaScript | [script.js](./script.js) | Groups audio, communication and physics into modules in one file. Functions keep private variables alive through closures, much like an object keeps its fields. |
+| Canvas 2D and inline SVG | [Drawing code](./script.js#L2402) | Canvas paints the moving world. Inline SVG defines interface details including the speedometer and ability icons. |
+| Keyboard and Pointer Events | [bindControls](./script.js#L889) | Convert keys, fingers and mouse presses into the same pedal state. |
+| BroadcastChannel and storage events | [initChannel](./script.js#L980) | Delivers messages between compatible windows without a multiplayer server. |
+| requestAnimationFrame | [frame](./script.js#L3529) | Asks the browser for the next display update. The physics clock runs separately. |
+| Web Audio API | [SleighAudio](./script.js#L7) | Uses oscillators, filters and volume controls to respond to movement and events. User interaction unlocks audio. |
+| localStorage and JSON | [Record loading](./script.js#L1291) | Save the fastest finish and sampled poses for each goal in the current browser. |
 
-### What happens when a player presses Gas?
+A static host can deliver the files. There is no application backend, shared database, external game engine or runtime package manager. A room code selects messages inside the browser. It does not create an online server.
+
+## How the tabs talk
+
+The game generates a four-digit room code. The controller creates a temporary identifier called `padId`. The game remembers the first accepted controller in `activePad`. A second controller gets a busy response. Each window checks the room, sender role and controller ID before accepting controls or race data. These checks route messages locally. They provide no security guarantee.
+
+Both windows try `BroadcastChannel("sleighsync-v1")` first. If construction fails, [initChannel](./script.js#L980) tries the browser’s storage event. Each sender writes JSON to `sleighsync-message`. A random field makes repeated messages distinct so the other window receives a change event. This fallback requires shared writable storage. If a browser silently isolates file windows, even a successful channel constructor can leave pairing unavailable. Solo play remains available.
 
 ```mermaid
 sequenceDiagram
-    actor P as Player
-    participant R as Remote
-    participant S as Sync
-    participant G as Game window
-    participant C as Climber
-    R->>S: hello with room code
-    S->>G: Deliver matching room
-    alt Another remote is connected
-        G-->>R: busy
-    else Room available
-        G-->>R: welcome
-        P->>R: Hold Right pedal
-        R->>S: input with right set to true
-        S->>G: Deliver once
-        G->>C: Combine local and remote pedals
-        C-->>G: Updated motion, fuel and score
-        G-->>R: telemetry
-        R-->>P: Refresh the dashboard
-        P->>R: Release Right pedal
-        R->>S: input with right set to false
-        S->>G: Clear remote gas
+    participant C as Controller
+    participant G as Game
+    C->>G: pair with room code, pad ID and timestamp
+    G-->>C: ack with current race state
+    C->>G: command to start
+    G-->>C: running state and radar
+    C->>G: input with gas held
+    loop While racing
+        G->>G: Merge inputs and advance physics
+        G-->>C: Speed, fuel, time and score
     end
+    C->>G: input with gas released
+    C->>G: command to pause
+    G-->>C: paused state
+    C->>G: closed on page exit
+    G->>G: Clear remote controls and restore solo abilities
 ```
 
-1. [Pair](./script.js#L2008-L2030) sends the held buttons immediately and repeats them every 200 ms while pressed. [Sync](./script.js#L154-L210) routes messages by room.
-2. [Input](./script.js#L818-L842) combines local and remote controls. If messages stop for more than 700 ms, it clears the remote pedals so a closed window cannot leave the accelerator stuck.
-3. [Host](./script.js#L1744-L1762) limits elapsed time to 50 ms per frame. [Climber](./script.js#L1066-L1076) divides that time into 1/120-second physics steps. Smaller steps keep the suspension stable when rendering slows down.
-4. [Wheel contact](./script.js#L896-L951) determines how the springs push back against the slope. Unequal forces rotate the sleigh. [The dashboard](./script.js#L1049-L1054) converts speed from pixels per second to km/h using 24 pixels per metre.
+### What happens when the co-pilot presses Gas?
 
-**Why can the gauges differ briefly?** The game redraws every frame. Its [regular remote updates](./script.js#L1756-L1761) are spaced roughly 120 ms apart on BroadcastChannel or 500 ms on the storage fallback. The game rounds fuel up for its own display and to the nearest integer for the remote. At 72.2 units the two displays can legitimately show 73% and 72%.
+1. [setInputSource](./script.js#L444) records the press. A held pedal is a continuing state. A command such as Pause is a single request.
+2. [sendControllerInput](./script.js#L475) posts the current pedal values, room code and timestamp. The game stores the matching input.
+3. [getInput](./script.js#L428) combines each local and remote pedal with logical OR. If either person holds Gas, it stays on. Releasing one person's Gas cannot cancel the other's press.
+4. [simulate](./script.js#L1945) updates movement. [snapshot](./script.js#L1581) reports the result. The controller redraws its gauges from that reply.
+5. The controller subtracts the echoed timestamp from its current time. The displayed ping measures a round trip, including browser scheduling. It does not measure the time until pixels appear.
 
-### From Start to Play again
+| Timing | Reason |
+| --- | --- |
+| 65 ms | Minimum interval between ordinary state sends. Forced updates and replies can arrive sooner. |
+| 85 ms | Ordinary messages include radar data less often to reduce repeated work. |
+| 750 ms | Both sides periodically send an update even when no button changes. |
+| 1.2 s | A pairing attempt without a reply reports that the game was not found. |
+| Over 3 s | On the next connection check, a silent peer is disconnected and remote input is cleared. |
+
+The [radar](./script.js#L1503) samples 14 positions over 700 world units. At 25 units per metre, that covers **28 m**. The controller can draw the route from these numbers without receiving a video stream.
+
+## Inside one frame
+
+[Start Climb](./script.js#L3501) stops the menu animation, clears held inputs, selects the stage and starts the race loop. Each display frame reads the pedals, advances the world, draws it and publishes the latest numbers.
 
 ```mermaid
-stateDiagram-v2
-    [*] --> Ready
-    Ready --> Running : Start game
-    Running --> Paused : Pause or hide game
-    Paused --> Running : Resume
-    Running --> Over : Game reports a result
-    Over --> Running : Play again
-    Running --> Running : Restart
-    Paused --> Running : Restart
-    Over --> [*] : Return to arcade
+flowchart TD
+    A[Browser requests a frame] --> B{Paused?}
+    B -->|Yes| Z[Wait for the next frame]
+    B -->|No| C[Add elapsed time to accumulator]
+    C --> D{At least 1/120 second left?}
+    D -->|Yes| E[Consume one physics step]
+    E --> F{On the ground?}
+    F -->|Yes| G[Apply slope, grip and suspension]
+    F -->|No| H[Apply gravity and rotation]
+    G --> I[Check finish, landing, pickups and fuel]
+    H --> I
+    I -->|Still running| D
+    I -->|Run ended| J[Show results and save records]
+    D -->|No| K[Draw once and update both screens]
+    K --> Z
+    Z --> A
+    classDef default fill:#E7F8FF,stroke:#00A9DF,color:#002970
+    classDef emphasis fill:#002970,stroke:#00BAF2,color:#FFFFFF
+    class A,E,K emphasis
 ```
-
-[Host.finish](./script.js#L1841-L1850) checks the run identifier before accepting a result. A delayed callback from an old game cannot finish a new one. [Records.apply](./script.js#L1669-L1696) saves the best score for each game and checks which badges the run unlocked.
-
-## Game physics
 
 ### Why use two clocks?
 
-The browser decides when it can draw another frame. The sleigh’s springs need short, consistent steps. The [frame loop](./script.js#L1744-L1762) measures elapsed seconds and caps a single update at 0.05 seconds. The [Climber loop](./script.js#L1066-L1071) saves any fraction too small for a full step.
+The browser decides when to paint. The [engine](./script.js#L2854) advances in fixed steps of **1/120 second**. The accumulator is a bucket of unused time. It keeps any fraction too small for a full step.
 
-```js
-accumulator += dt;
-while (accumulator >= 1 / 120) {
-  step(1 / 120, inp);
-  accumulator -= 1 / 120;
-}
-```
+| Display rate example | Time per frame | Physics steps per frame on average |
+| --- | ---: | ---: |
+| 30 frames/s | 33.33 ms | 4 |
+| 60 frames/s | 16.67 ms | 2 |
+| 120 frames/s | 8.33 ms | 1 |
 
-At 60 frames per second, a typical frame contains two physics steps. At 30 it contains four. After a long stall, the cap discards excess elapsed time. The game may briefly fall behind real time, but the sleigh avoids one enormous jump through the terrain.
-
-```mermaid
-flowchart LR
-    A["Read elapsed time"] --> B["Add up to 50 ms"]
-    B --> C{"At least 1/120 s left?"}
-    C -->|Yes| D["Apply forces and move"]
-    D --> E["Subtract one step"]
-    E --> C
-    C -->|No| F["Check pickups and finish"]
-    F --> G["Draw world and gauges"]
-    classDef primary fill:#102b50,stroke:#102b50,color:#fff
-    classDef accent fill:#d8f5ee,stroke:#14836d,color:#07493d
-    class A,G primary
-    class C,D accent
-```
+These examples describe timing arithmetic. Measuring actual frame rates requires a device test. The outer loop accepts at most 50 ms per frame. After a long stall, the race advances less than wall-clock time instead of jumping far down the hill. The timer counts simulation ticks and excludes the gift drop and paused time.
 
 ### How the sleigh follows a hill
 
-| Step | What the code calculates | What you can see |
-| --- | --- | --- |
-| [Build the road](./script.js#L857-L870) | Three sine waves with random starting phases create broad hills and smaller bumps. Their effect fades near the start and workshop. | Each restart can give you a different route. |
-| [Find the slope](./script.js#L869-L870) | Compare ground height four pixels on either side of the wheel. Canvas coordinates increase downward. | The vehicle tilts in the direction of travel over a ridge. |
-| [Compress the springs](./script.js#L903-L931) | Each wheel pushes away from the ground. Spring force grows with compression. Damping resists rapid bouncing. | The front end lifts before the rear reaches the hill. |
-| [Drive or rotate](./script.js#L933-L953) | On the ground, drive follows the slope. In the air, Gas and Brake apply opposite turning forces. | A pedal that accelerates on a hill changes the landing angle after takeoff. |
-| [Move the vehicle](./script.js#L955-L960) | Update velocity from acceleration, then use the new velocity to update position. | The sleigh continues moving after you release Gas. |
-| [Check the landing](./script.js#L962-L989) | Accumulate rotation in the air. A flip award requires more than 0.35 seconds airborne and a landing angle within 1.2 radians of the slope. | A successful flip earns 200 points. Striking the terrain with the body can end the run. |
+- **Read the road.** [height and surface](./script.js#L1252) sample the snow under the rear and front runners. Their average gives the road height. Their difference gives the angle. Canvas y increases downward, so a lower front runner corresponds to a downhill slope.
+- **Push back against the snow.** [ride](./script.js#L1887) models two springs. Compression pushes the sleigh upward. Damping reduces bouncing. Unequal forces rotate the body. At a crest the runners can lose contact.
+- **Control the jump.** [inFlight](./script.js#L1870) adds gravity to vertical speed, then updates height. The pedals change spin. [triggerStabilize](./script.js#L1813) corrects 78% of the angular error toward a limited road angle and leaves 14% of the previous spin.
+- **Check the landing.** [land](./script.js#L1829) compares the sleigh angle with the slope. An error above 1.66 radians (about 95°) crashes the sleigh. A safe landing can earn both flip and airtime bonuses.
 
-**A spring calculation.** The [vehicle settings](./script.js#L847-L855) give the spring a strength of 170 and damping of 15. At four pixels of compression and zero speed along the ground normal, the push is `170 × 4 = 680`. As the wheel rebounds at 20 pixels per second, the push falls to `680 − 15 × 20 = 380`. This is why the vehicle settles after a bump.
-
-### Drawing the Christmas world
-
-The [drawing helpers](./script.js#L463-L529) build shapes with Canvas paths. The [race renderer](./script.js#L1079-L1170) positions the camera, paints the landscape and places objects against the same ground function used for contact. The [vehicle drawing](./script.js#L1171-L1214) then turns with the simulated chassis. The [memory symbols](./script.js#L1525-L1593) use small canvases inside individual buttons so each card can receive keyboard focus.
-
-## Scoring and progression
-
-### North Pole Climber
-
-Suppose a run reaches 300 metres, collects four gifts and lands one flip without breaking a tree. The [score formula](./script.js#L888) gives **1,000 points**.
-
-```mermaid
-pie showData
-    title Example run · 1,000 points
-    "Distance · 300 m at 2 points" : 600
-    "Gifts · 4 at 50 points" : 200
-    "One landed flip" : 200
-```
-
-[Distance](./script.js#L1071-L1078) records the furthest point reached. [The finish bonus](./script.js#L1008-L1018) applies only when you cross the arch. Running out of fuel still gives you a chance to coast. The stall timer counts time below 18 pixels per second with an empty tank and ends the run once it exceeds 1.2 seconds.
-
-### Gift Catcher
-
-The [catch test](./script.js#L1315-L1327) checks both the previous and current position of a falling object. That lets a fast gift cross the sack’s opening between frames. Its centre must also pass within 62 pixels horizontally.
-
-The [multiplier](./script.js#L1251-L1283) increases every five catches up to 5×. Four ordinary gifts followed by a gold gift earn **140 points**. The first four give 40. The fifth raises the multiplier before scoring, so gold gives 100. A missed gift removes three from the streak, down to zero. Coal clears the streak and deducts up to 30 points.
-
-### Snowball Pop
-
-[The throw handler](./script.js#L1414-L1439) searches the targets in reverse drawing order, so a tap on two overlapping targets hits the top one. It compares the distance from the tap to the target centre with 1.15 times the radius.
-
-A snowman gives 10 base points, an ornament 15 and a gold target 50. A miss breaks the streak. Coal also costs up to 30 points. A fifth consecutive hit on an ornament earns **30 points** at 2×. The reaction label shows how quickly you responded.
-
-### Ornament Memory
-
-The [card handler](./script.js#L1594-L1620) starts the clock on the first flip and counts a move on the second. A mismatch locks input for 900 ms while the cards turn back. This prevents a third card entering the comparison.
-
-The [final score](./script.js#L1622-L1630) starts at 2,000. Each second costs 10 points and every move beyond the minimum eight costs 45. A 30-second game completed in 12 moves earns **1,520 points**. The score cannot drop below 100.
-
-<details>
-<summary>How personal bests and badges work</summary>
-
-The game cards show your best score for each challenge. A run worth 1,000 points replaces a previous best of 900. A later 750-point run leaves that record intact. Ornament Memory also tracks your fastest winning time separately.
-
-[Records.apply](./script.js#L1669-L1696) checks eight achievements. Collect 25 gifts across Climber and Gift Catcher for Gift Master, or finish a game in each of the four modes for Christmas Legend.
-
-Select your nickname in the header to edit it in **Settings**. Changing it keeps the same browser records. **Reset progress** clears best scores and achievements while keeping your nickname.
-
-</details>
-
-## Run locally
-
-Download the [main branch ZIP](https://github.com/Sambhav-17/merry-chrismass/archive/refs/heads/main.zip), extract it and open **index.html**. Keep all three files together. The game needs no package installation, build step, game engine, external asset downloads or backend.
-
-If a browser isolates local files and prevents pairing, open both windows from the hosted arcade. The [main branch](https://github.com/Sambhav-17/merry-chrismass/tree/main) contains only the game. This guide lives on the [readme branch](https://github.com/Sambhav-17/merry-chrismass/tree/readme).
-
-To inspect the exact submission from a terminal, clone the game branch.
-
-```bash
-git clone --branch main --single-branch https://github.com/Sambhav-17/merry-chrismass.git
-cd merry-chrismass
-git ls-files
-```
-
-| File | Source size | Responsibility |
-| --- | ---: | --- |
-| [index.html](./index.html) | 9,352 bytes | Views, accessibility labels and control elements |
-| [style.css](./style.css) | 26,940 bytes | Layout, responsive rules and animation |
-| [script.js](./script.js) | 127,389 bytes | Game logic, artwork, audio, controls and storage |
-| **Total** | **163,681 bytes** | Uncompressed source |
-
-<details>
-<summary>Deployment and troubleshooting</summary>
-
-| Symptom | What to check |
-| --- | --- |
-| The controller never opens | Select **Copy link** and paste it into a separate window if pop-ups are blocked. |
-| The remote cannot find the race | Match the four-character code. Use the same browser profile and site for both windows. |
-| The room is busy | Close the old controller or choose **New code** in the game, then reconnect. |
-| The race pauses when switching tabs | Place two windows side by side. The game pauses when hidden. |
-| Records disappeared | Scores belong to the current browser storage. When storage is blocked, progress lasts only for the tab. |
-| Audio starts silent | Interact with the game, then check Sound and master volume. The browser audio context starts from a user action. |
-
-</details>
-
-## Controller API reference
-
-[Sync.send](./script.js#L195-L206) wraps each message with the app name, room, type, timestamp, payload, sender and a unique message ID. The [receiver](./script.js#L177-L187) rejects other rooms and messages from itself. It remembers up to 300 IDs so a copy delivered through both transports runs only once.
-
-| Message | Direction | Purpose |
-| --- | --- | --- |
-| `hello` | Remote → game | Request pairing and repeat once per second to keep the connection alive. |
-| `welcome` / `busy` | Game → remote | Confirm the requesting window or report that another controller is active. |
-| `input` | Remote → game | Send the current values of `left`, `right` and `turbo`. |
-| `command` | Remote → game | Send a single `start`, `pause` or `restart` request. |
-| `telemetry` | Game → remote | Return score, speed, fuel, gifts and status. |
-| `bye` | Either direction | Signal that a window is leaving or changing rooms. |
-
-**Held actions and commands behave differently.** A repeated pedal state keeps Gas held. A repeated Pause command would toggle the game again. The [command handler](./script.js#L1997-L2007) checks whether the player is at the hub, ready, paused or finished before acting on Start.
-
-**Two different timeouts protect play.** [Input](./script.js#L818-L841) clears stale pedals after 700 ms. The [connection check](./script.js#L2102-L2130) marks a peer offline after more than 3.5 seconds of silence, checked once per second. This gives the remote time to reconnect without leaving the sleigh accelerating.
-
-## Reproduce the results
-
-The three source files total **163,681 bytes** before compression. The checks below used desktop Brave with Playwright for browser automation. Playwright was used only for testing.
-
-| Check | How to repeat it | Observed result |
-| --- | --- | --- |
-| Direct launch | Open the local HTML and start and pause each game | All four opened and paused |
-| Two-way control | Pair the hosted remote, accelerate and pause | Speed reached 77 km/h and the remote showed the paused state |
-| Fallback (before the dashboard cleanup) | Run with BroadcastChannel disabled and repeat the drive | Storage events carried input and returned updated readings |
-| Touch and replay | Use a 390 × 844 touch viewport, drive and restart. Complete Memory and select **Play again**. | Race counters reset. The board reset to 16 cards. |
-| Rendering (before the dashboard cleanup) | Emulate 360 × 640 at 2× pixel density and 4× CPU slowdown. Sample 240 animation intervals while driving. | Average of 60 animation callbacks per second. The 95th percentile interval was 16.8 ms. |
-
-**Test limits.** Layout observations below also predate the dashboard cleanup. These timings measure browser callbacks on an emulated viewport. Physical Android and iPhone performance remains unverified. At 320 × 568 the Gas button can extend below the fold. At 844 × 390 the top of the race can start outside the viewport. Use portrait mode or scroll to bring the controls into view.
-
-**Check the source locally.** Run these optional checks from the game folder with Node.js and a shell. The game itself runs in the browser.
-
-```bash
-node --check script.js
-wc -c index.html style.css script.js
-```
-
-<details>
-<summary>Repeat the frame timing experiment</summary>
-
-Use a 360 × 640 touch viewport, 2× pixel density and 4× CPU slowdown in desktop Chromium developer tools. Start Climber and keep the game visible. Run the snippet below in the game window’s console and return focus to the pedals. Sampling starts after three seconds.
+The core update in [simulate](./script.js#L1945) is two lines of arithmetic separated by the ground or flight calculation.
 
 ```js
-setTimeout(() => {
-  const intervals = [];
-  let previous;
-  function sample(now) {
-    if (previous !== undefined) intervals.push(now - previous);
-    previous = now;
-    if (intervals.length < 240) return requestAnimationFrame(sample);
-    const elapsed = intervals.reduce((sum, ms) => sum + ms, 0);
-    intervals.sort((a, b) => a - b);
-    console.table({
-      callbacksPerSecond: 240000 / elapsed,
-      p95Milliseconds: intervals[Math.ceil(0.95 * intervals.length) - 1]
-    });
-  }
-  requestAnimationFrame(sample);
-}, 3000);
+s.vx = clamp(s.vx + ax * DT, minVx, 940);
+// The engine updates suspension or flight here.
+s.x += s.vx * DT;
 ```
 
-The 95th percentile is the interval at or below which 95% of the samples fell. Results vary with hardware, window visibility and background work.
+`ax` is acceleration, `vx` is horizontal speed and `x` is position. Multiplying by `DT` converts a rate into a change for one tick. At 500 world units per second, the sleigh travels about 4.17 units per tick. Divide by 25 for metres per second, then multiply by 3.6 for **72 km/h**.
 
-</details>
+### Score and survival
 
-## Questions for the team
+[score](./script.js#L1499) adds earned points to the whole metres currently travelled. Reversing can reduce the distance contribution. The dashboard and result panel both show this total as Score.
 
-**Why does only one window calculate physics?** Separate simulations could generate different hills or disagree about a landing. A single game window owns movement, pickups and records. The controller only needs the latest readings.
+| Event | Reward or consequence |
+| --- | --- |
+| Gift | +25 points, +15 turbo and one third of a magnet charge while the magnet is inactive |
+| Fuel flask | Up to +42 fuel and +35 turbo, capped at 100 |
+| Forward travel | 150 m fills an empty magnet while inactive. Gift charge adds to this. |
+| Full rotation with flight over 0.35 s | +250 points and +50 turbo per completed turn on a safe landing |
+| Safe flight of at least 0.75 s | +50 points and +15 turbo |
+| Empty tank or crash | End the attempt. Replay Stage resets the run. |
 
-**What happens if two people press Gas?** [Input.state](./script.js#L818-L841) combines the sources with logical OR. Releasing one pedal leaves the other active. Pressing both does not double the engine force.
+**Worked example.** A 500 m finish with eight gifts, one full flip and one qualifying airtime bonus gives **500 + 200 + 250 + 50 = 1,000 points**. Two players can finish in the same time with different scores.
 
-**How would you shorten the race during a live review?**
+## Drawing the Christmas world
 
-In a local copy, change [FINISH_M](./script.js#L855) from 800 to 400. Update the distance in [the instructions](./script.js#L46-L50), reload and start a race. The dashboard should show a 400 m target and the workshop should appear at the shorter distance.
+[render](./script.js#L2783) paints the backdrop first, moves the camera, draws the ground and pickups, then layers the ghost, Santa's team and effects over them. Saving and restoring the canvas transform keeps the camera movement separate from foreground snow.
 
-**Why edit two places?** The finish position and dashboard use the same numeric constant. The help text contains a separate written distance. A useful follow-up is to generate that sentence from the constant so the two cannot drift apart.
+| Visual cue | Implementation | Why it helps |
+| --- | --- | --- |
+| Sharp graphics | [resize](./script.js#L2229) scales the drawing buffer for the screen density, capped at 3× on the board. | Keeps fine lines clear while limiting pixel work. |
+| Moving forest | [makeLayer](./script.js#L2183) builds three reusable landscape layers. | Different scrolling speeds create depth. |
+| Cyan ice | [iceAt](./script.js#L1358) supplies the same ice value to drawing and physics. | The visible ice tells the driver where braking weakens. |
+| Lantern beam | [beam](./script.js#L1455) shapes the light against the terrain. | Light follows the hill instead of shining through it. |
+| Galloping team | [leg and deerPose](./script.js#L2513) use a repeating stride tied to travel. | The gait changes as the sleigh speeds up or jumps. |
 
-**How would you change only one timed game?** In a practice copy, change [Gift Catcher’s DURATION](./script.js#L1251) from 60 to 15 and adjust its help text. Restart Catcher, check the countdown and confirm that [Snowball Pop](./script.js#L1386) still starts at 60. Each game keeps its own variables inside its creation function.
+### How the snow changes
 
-## What a playtest would need to prove
+The [snow pass](./script.js#L2818) uses a cosine wave to vary `gust` from 0 to 1. The renderer draws 40 to 82 flakes with extra sideways movement during stronger gusts. Reduced motion disables these foreground flakes. The weather changes visibility while the terrain still determines grip. A ghost follows the same physics regardless of the snow pattern.
 
-The browser checks establish that the two windows exchange controls and readings. A useful next test is whether a teammate makes the race easier to learn.
+## Race your best run
 
-- **First ten seconds.** Give new players the race link without instructions. Record how many move the sleigh and identify the fuel gauge.
-- **Two-screen play.** Alternate which mode players try first. Compare pairing time, successful finishes and fuel remaining over several runs because terrain varies.
-- **Phone layout.** Repeat on physical Android and iPhone browsers in both orientations. Check that the full race and all three pedals are accessible before measuring longer sessions.
+A ghost is a small list of past positions and angles. The engine can replay that list without storing a video or running another physics simulation.
 
-[Play the arcade](https://merry-chrismass-chi.vercel.app/) · [Race demo](https://merry-chrismass-chi.vercel.app/?mode=game) · [Game files](https://github.com/Sambhav-17/merry-chrismass/tree/main) · [Controller code](./script.js#L1911-L2130)
+```mermaid
+flowchart LR
+    A[Sample pose every 22 ticks] --> B{Faster winning run?}
+    B -->|Yes| C[Save poses and finish time by goal]
+    B -->|No| D[Keep existing best]
+    C --> E[Replay same course]
+    D --> E
+    E --> F[Blend two saved poses for the current tick]
+    classDef default fill:#E7F8FF,stroke:#00A9DF,color:#002970
+    classDef emphasis fill:#002970,stroke:#00BAF2,color:#FFFFFF
+    class A,C,F emphasis
+```
 
-## Team and attribution
+[capturePose](./script.js#L1287) rounds x and y to quarter units and the angle to thousandths of a radian. At 120 updates per second, 22 ticks are about 0.183 seconds. [drawGhost](./script.js#L1308) interpolates between neighbouring samples. Halfway from x = 100 to x = 120, the ghost appears at x = 110.
 
-**Team ConQueror** built North Pole Arcade for the B/STACK GAME-I-THON Christmas Edition. The [drawing routines](./script.js#L463-L817) generate the artwork and the [Web Audio routines](./script.js#L214-L318) generate sound in the browser. Vercel hosts the static game. Playwright was used for development checks outside the three-file submission.
+[finish](./script.js#L1700) saves the fastest win per goal using JSON and localStorage. If storage is blocked, the in-memory record can survive another attempt in the same page. A different device or origin has separate records. There is no global leaderboard.
+
+## What the magnet changes
+
+In a controlled browser test, we held Gas and Turbo throughout all three stages. We repeated the test with the same inputs and activated the magnet whenever it was ready. The magnet draws nearby fuel and gifts into the sleigh.
+
+| Course | Gas and Turbo | Same inputs with the magnet |
+| --- | ---: | ---: |
+| 500 m | Finished with 1,650 points | Finished with 2,100 points |
+| 1,000 m | Finished with 3,350 points | Finished with 4,100 points |
+| 1,500 m | Out of fuel at 1,245 m | Finished with 6,075 points |
+
+These are scripted runs in desktop Brave with simulated 50 ms animation intervals. We triggered the solo magnet to isolate the effect of the ability. When paired, the co-pilot owns that same action. A separate two-window test verified that the co-pilot could activate the magnet and gyro and the driver could not trigger the magnet.
+
+The three static files total 192,077 bytes. We tested desktop Brave and emulated mobile viewports, including 320 × 568 and 844 × 390. Physical Android and iPhone performance remains unverified.
+
+## Test checklist
+
+Use this as a rehearsal script. The expected results below are checks for your own browser.
+
+| Try this | Expected result |
+| --- | --- |
+| Select Connect Controller | The room fills automatically and the main window hides its ability buttons. |
+| Open a second independent controller for the same room | The extra controller receives a busy response. The first controller keeps control. |
+| With a charged magnet, press M in the game, then on the controller | Only the controller activates the magnet while paired. |
+| Pause and select Restart climb | The same goal restarts from zero with a full fuel tank. |
+| Enable reduced motion in the operating system | Foreground gusts disappear. Check that steering still works. |
+| Enter a room code that matches no open game | The controller reports no game after the pairing timeout. |
+| Start from the controller and hold Gas | Both windows show increasing distance. |
+| Pause, wait five seconds and resume | The race time and fuel stay fixed during the pause. |
+| Close the controller while holding Gas | Remote Gas clears. The sleigh can coast and local pedals still work. |
+| Use Stabilize while grounded | The engine refuses the action. Try again during a jump. |
+| Finish 500 m and replay the same goal | A best time is available. The ghost becomes easier to see when the two runs separate. |
+| Choose Next Peak | A new attempt starts at zero with a 1,000 m goal. |
+
+### Questions for the team
+
+**Why does only one tab run physics?** Two independent clocks could disagree about the landing. The controller sends intent and the game returns one result.
+
+**Why send a heartbeat when the player is idle?** Silence can mean either an idle player or a missing window. Periodic updates let the game detect a lost controller.
+
+**What would you change to make the first race shorter?** In a practice copy, change the first value of [peaks](./script.js#L335) from 500 to 300. Check the finish arch, result distance, next goal and separate ghost record. The biome boundaries are defined independently.
+
+**What do the three source files contain?** HTML defines what exists. CSS controls layout and presentation. JavaScript handles behaviour, simulation, drawing, sound and communication.
+
+
+## Practice a live code change
+
+Make one change at a time in a practice copy. Reload both windows after editing JavaScript. Explain your prediction before starting a run, compare the result with your prediction, then restore the original value.
+
+| Judge’s request | Change to demonstrate | Check and limitation |
+| --- | --- | --- |
+| Make gifts worth more | In [collect](./script.js#L1761), change both the 25-point increment and its popup to 30. | Collect one gift and account for metres travelled when checking the total. |
+| Make turbo last longer | In [simulate](./script.js#L1945), reduce the drain from 30 to 20 per second. | Start fully charged and hold turbo away from pickups. A full charge now lasts about five seconds. |
+| Reduce snowfall | Lower the 42 in the flake-count calculation inside [render](./script.js#L2783). | Compare the strongest gusts with reduced motion off. Grip and scoring should stay unchanged. |
+| Explain the safety check | Trace [requestAction](./script.js#L399) and [triggerStabilize](./script.js#L1813). | The first decides who can request the action. The second checks the race phase, jump and cooldown. |
+| Explain how a restart works | Trace the [retry handler](./script.js#L3557) to [startGame](./script.js#L3501) and [reset](./script.js#L1659). | The game clears held inputs, resets the sled and starts a fresh animation loop. Best records remain available. |
+
+**Why can the sleigh coast after the controller closes?** Disconnection releases remote pedals. Velocity remains until drag, a slope or braking changes it.
+
+**What if storage is disabled?** The running page can retain a temporary best replay. Reloading can lose that record. Pairing can still work if BroadcastChannel is available.
+
+**How should the repository be organized?** Keep the submission branch limited to the three game files. This guide belongs on the separate documentation branch. The checklist above describes expected behavior for a manual review.
