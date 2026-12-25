@@ -1,5 +1,5 @@
 /* ==========================================================================
-   North Pole Arcade: design tokens
+   North Pole Climber (SleighSync): design tokens
    ========================================================================== */
 :root {
   --night: #111633;
@@ -399,20 +399,19 @@ html.reduced main.fading { opacity: 0; }
 /* ==========================================================================
    ALPINE TWILIGHT & ALPENGLOW THEME
    ========================================================================== */
-body { background: radial-gradient(125% 85% at 24% 8%, rgba(235, 161, 104, 0.28), transparent 48%), radial-gradient(90% 70% at 75% 18%, rgba(92, 76, 128, 0.35), transparent 56%), linear-gradient(180deg, #101530 0%, #1c244a 52%, #131936 100%) fixed; }
-.sky { background-image:
+html { background: #101530; }
+body { background: transparent; }
+.sky { background-color: #101530; background-image:
     radial-gradient(5px 5px at 40px 60px, #ffcf70 40%, transparent), radial-gradient(3px 3px at 210px 190px, rgba(235, 161, 104, .8) 45%, transparent),
-    radial-gradient(1.5px 1.5px at 130px 40px, #f6f8fd 50%, transparent), radial-gradient(1px 1px at 90px 230px, rgba(246, 248, 253, .72) 50%, transparent);
-  background-size: 370px 330px, 290px 310px, 230px 210px, 190px 250px; }
+    radial-gradient(1.5px 1.5px at 130px 40px, #f6f8fd 50%, transparent), radial-gradient(1px 1px at 90px 230px, rgba(246, 248, 253, .72) 50%, transparent),
+    radial-gradient(125% 85% at 24% 8%, rgba(235, 161, 104, 0.28), transparent 48%), radial-gradient(90% 70% at 75% 18%, rgba(92, 76, 128, 0.35), transparent 56%), linear-gradient(180deg, #101530 0%, #1c244a 52%, #131936 100%);
+  background-size: 370px 330px, 290px 310px, 230px 210px, 190px 250px, 100% 100%, 100% 100%, 100% 100%; }
 .aurora { opacity: .2; }
 h1, h2 { color: #fbf3e0; }
 .hero { min-height: max(520px, calc(100vh - 150px)); align-content: start; padding-top: var(--s3); }
 .hero h1 { color: #fbf3e0; text-shadow: 0 1px 0 #ffcf70, 0 2px 0 #d48955, 0 3px 0 #5b4c77, 0 14px 20px rgba(8, 11, 28, .65); }
 .lede, .hint { color: #c7d1eb; }
 @media (max-width: 860px) { .hero { min-height: 0; padding-bottom: 130px; } }
-/* The page colour lives on <html>, so the fixed scenery behind <body> can show through */
-html { background: #101530 radial-gradient(125% 85% at 24% 8%, rgba(235, 161, 104, 0.28), transparent 48%), radial-gradient(90% 70% at 75% 18%, rgba(92, 76, 128, 0.35), transparent 56%), linear-gradient(180deg, #101530 0%, #1c244a 52%, #131936 100%) fixed; }
-body { background: transparent; }
 .hint { display: inline-block; padding: 4px 14px; border-radius: 999px; background: rgba(16, 22, 48, .84); border: 1px solid rgba(255, 207, 112, .2); }
 /* Keep play screens calm, and the footer readable over the snow */
 body.playing #bg3d, body.playing #merry { visibility: hidden; opacity: 0 !important; }

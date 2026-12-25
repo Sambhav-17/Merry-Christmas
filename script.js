@@ -460,8 +460,14 @@ const FX = (() => {
     const dt = Math.min(MAX_DT, (t - last) / 1000 || 0.016);
     last = t;
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    parts = parts.filter(p => (p.life -= dt) > 0 && p.y < innerHeight + 20);
-    for (const p of parts) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life -= dt;
+      if (p.life <= 0 || p.y >= innerHeight + 20) {
+        parts[i] = parts[parts.length - 1];
+        parts.pop();
+        continue;
+      }
       p.vy += p.g * dt; p.vx *= 1 - 0.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.spin * dt;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
       ctx.globalAlpha = Math.min(1, p.life); ctx.fillStyle = p.c;
@@ -476,7 +482,8 @@ const FX = (() => {
     if (!raf) ctx.clearRect(0, 0, innerWidth, innerHeight);
   }
   function add(list) {
-    parts = parts.concat(list).slice(-400);
+    for (let i = 0; i < list.length; i++) parts.push(list[i]);
+    if (parts.length > 320) parts.splice(0, parts.length - 320);
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
   }
   return {
@@ -665,36 +672,6 @@ const Draw = {
     Draw.rrect(c, x - r * 0.42, y - r * 0.08, r * 0.84, r * 0.17, r * 0.08, '#d13b57');
     Draw.circle(c, x, y + r * 0.3, r * 0.06, '#1b3a32');
     Draw.circle(c, x, y + r * 0.54, r * 0.06, '#1b3a32');
-  },
-  ornament(c, x, y, r, color) {
-    Draw.rrect(c, x - r * 0.22, y - r * 1.16, r * 0.44, r * 0.3, r * 0.06, '#f6c667');
-    Draw.circle(c, x, y, r, color);
-    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = r * 0.12;
-    c.beginPath(); c.moveTo(x - r * 0.95, y); c.quadraticCurveTo(x, y + r * 0.42, x + r * 0.95, y); c.stroke();
-    Draw.circle(c, x - r * 0.36, y - r * 0.4, r * 0.2, 'rgba(255,255,255,.65)');
-  },
-  coal(c, x, y, r) {
-    Draw.poly(c, [[x - r, y], [x - r * 0.55, y - r * 0.8], [x + r * 0.35, y - r], [x + r, y - r * 0.2], [x + r * 0.7, y + r * 0.8], [x - r * 0.5, y + r * 0.9]], '#1c2825');
-    c.strokeStyle = '#ff5a72'; c.lineWidth = r * 0.2; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x - r * 0.35, y - r * 0.35); c.lineTo(x + r * 0.35, y + r * 0.35);
-    c.moveTo(x + r * 0.35, y - r * 0.35); c.lineTo(x - r * 0.35, y + r * 0.35); c.stroke();
-  },
-  fuel(c, x, y, s) {
-    Draw.rrect(c, x - s * 0.38, y - s * 0.45, s * 0.76, s * 0.9, s * 0.12, '#2fc48d');
-    Draw.rrect(c, x - s * 0.2, y - s * 0.62, s * 0.4, s * 0.18, s * 0.05, '#f6c667');
-    c.fillStyle = '#06301f'; c.font = `800 ${s * 0.3}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('FUEL', x, y + s * 0.02);
-  },
-  /** Santa's head, facing right. */
-  santa(c, x, y, s) {
-    Draw.circle(c, x, y, s * 0.42, '#f3c4a0');
-    Draw.circle(c, x + s * 0.12, y + s * 0.3, s * 0.36, '#fff');
-    Draw.circle(c, x - s * 0.14, y + s * 0.26, s * 0.26, '#fff');
-    Draw.circle(c, x + s * 0.2, y - s * 0.06, s * 0.05, '#1b3a32');
-    Draw.circle(c, x + s * 0.4, y + s * 0.06, s * 0.1, '#e89b7d');
-    Draw.poly(c, [[x - s * 0.46, y - s * 0.24], [x - s * 0.62, y - s * 0.82], [x + s * 0.4, y - s * 0.26]], '#d13b57');
-    Draw.rrect(c, x - s * 0.5, y - s * 0.36, s * 0.96, s * 0.18, s * 0.09, '#fff');
-    Draw.circle(c, x - s * 0.63, y - s * 0.82, s * 0.13, '#fff');
   }
 };
 
@@ -811,7 +788,7 @@ Object.assign(Draw, {
     c.restore();
   },
 
-  /** Level team used where there is no terrain (catcher and snow globe). Leader is drawn first. */
+  /** Level team used for snow globe and transitions. Leader is drawn first. */
   team(c, t, count, gait, fly) {
     for (let i = count - 1; i >= 0; i--) {
       const x = 84 + i * 46, y = 31 - i * 3 + Math.sin(t * 5 + i) * 1.5 * fly;
@@ -1602,7 +1579,7 @@ function createClimber(api) {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= DT;
-      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      if (p.life <= 0) { particles[i] = particles[particles.length - 1]; particles.pop(); continue; }
       p.x += p.vx * DT;
       p.y += p.vy * DT;
       if (p.kind === 'firework') {
@@ -1612,16 +1589,17 @@ function createClimber(api) {
         p.vy += 430 * DT;
       }
     }
+    if (particles.length > 220) particles.splice(0, particles.length - 220);
     for (let i = labels.length - 1; i >= 0; i--) {
       const label = labels[i];
       label.life -= DT;
       label.x += Math.max(0, sled.vx) * DT * 0.9;
       label.y = Math.min(label.y - 52 * DT, sled.y - 96);
-      if (label.life <= 0) labels.splice(i, 1);
+      if (label.life <= 0) { labels[i] = labels[labels.length - 1]; labels.pop(); }
     }
     for (let i = rings.length - 1; i >= 0; i--) {
       rings[i].life -= DT;
-      if (rings[i].life <= 0) rings.splice(i, 1);
+      if (rings[i].life <= 0) { rings[i] = rings[rings.length - 1]; rings.pop(); }
     }
   }
 
@@ -1650,11 +1628,19 @@ function createClimber(api) {
   }
 
   function glow(x, y, radius, color) {
-    const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    light.addColorStop(0, color);
-    light.addColorStop(1, color.slice(0, 7) + '00');
-    ctx.fillStyle = light;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    const k = 'g:' + color;
+    if (!climberLamps.has(k)) {
+      const s = document.createElement('canvas');
+      s.width = s.height = 96;
+      const g = s.getContext('2d');
+      const light = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+      light.addColorStop(0, color);
+      light.addColorStop(1, color.slice(0, 7) + '00');
+      g.fillStyle = light;
+      g.fillRect(0, 0, 96, 96);
+      climberLamps.set(k, s);
+    }
+    ctx.drawImage(climberLamps.get(k), x - radius, y - radius, radius * 2, radius * 2);
   }
 
   function star(x, y, r, color) {
@@ -1758,10 +1744,15 @@ function createClimber(api) {
     [0x120d36, 0x352566, 0x75529e, 0xfa94b8, 0xf185ff, 0x4dffcc]
   ];
 
+  let cachedAtmoKey = '', cachedAtmo = null;
+  const cachedBands = new Map();
+
   function atmosphere() {
     const m = sled.x / UNITS_PER_METRE;
     const index = m < 520 ? 0 : 1;
     const f = ease((m - (index === 0 ? 260 : 560)) / 120);
+    const key = `${index}:${Math.round(f * 24)}:${Math.round(heightView)}`;
+    if (key === cachedAtmoKey && cachedAtmo) return cachedAtmo;
     const colors = dyes[index].map((a, i) => {
       const b = dyes[index + 1][i];
       const channel = n => Math.round(mix((a >> n) & 255, (b >> n) & 255, f));
@@ -1769,7 +1760,9 @@ function createClimber(api) {
     });
     const sky = ctx.createLinearGradient(0, 0, 0, heightView * 0.82);
     [0, 0.36, 0.65, 1].forEach((stop, i) => sky.addColorStop(stop, colors[i]));
-    return { sky, colors, light: 0.55 + (index + f) * 0.32 };
+    cachedAtmoKey = key;
+    cachedAtmo = { sky, colors, light: 0.55 + (index + f) * 0.32 };
+    return cachedAtmo;
   }
 
   function aurora(palette) {
@@ -1778,13 +1771,16 @@ function createClimber(api) {
     const t = clock * 0.44;
     for (let k = 0; k < 2; k++) {
       const color = palette.colors[4 + k];
-      const band = ctx.createLinearGradient(0, -150, 0, 10);
-      band.addColorStop(0, color + '00');
-      band.addColorStop(0.72, color + '38');
-      band.addColorStop(0.91, color + '60');
-      band.addColorStop(1, color + '00');
-      ctx.fillStyle = band;
-      for (let x = -40; x < width + 5; x += 5) {
+      if (!cachedBands.has(color)) {
+        const band = ctx.createLinearGradient(0, -150, 0, 10);
+        band.addColorStop(0, color + '00');
+        band.addColorStop(0.72, color + '38');
+        band.addColorStop(0.91, color + '60');
+        band.addColorStop(1, color + '00');
+        cachedBands.set(color, band);
+      }
+      ctx.fillStyle = cachedBands.get(color);
+      for (let x = -40; x < width + 12; x += 12) {
         const u = x / 160 + t + k * 2;
         const y = heightView * (0.22 + 0.075 * k)
           + 40 * Math.sin(u) + 18 * Math.sin(2.4 * u - 1.7 * t);
@@ -1792,7 +1788,7 @@ function createClimber(api) {
         ctx.save();
         ctx.translate(x, y);
         ctx.transform(1, 0, -0.24, 1, 0, 0);
-        ctx.fillRect(0, -150, 5.2, 160);
+        ctx.fillRect(0, -150, 12.6, 160);
         ctx.restore();
       }
     }
@@ -1804,12 +1800,13 @@ function createClimber(api) {
     const palette = atmosphere();
     ctx.fillStyle = palette.sky;
     ctx.fillRect(0, 0, width, heightView);
+    ctx.fillStyle = '#fdfcff';
     for (let i = 0; i < 160; i++) {
       const x = mod(noise(i) * width - sled.x * 0.012, width);
       const y = noise(i + 750) * heightView * 0.58;
       ctx.globalAlpha = 0.64 + 0.32 * Math.sin(clock * 2 + i * 17);
-      if (i % 11 === 0) star(x, y, 3.5, '#fffde9');
-      else oval(x, y, 0.9, 0.9, '#fdfcff');
+      if (i % 11 === 0) { star(x, y, 3.5, '#fffde9'); ctx.fillStyle = '#fdfcff'; }
+      else ctx.fillRect(x - 0.9, y - 0.9, 1.8, 1.8);
     }
     ctx.globalAlpha = 1;
     aurora(palette);
@@ -2694,15 +2691,21 @@ function createClimber(api) {
         c.restore();
       }
 
-      // Snow gusts rise and fall across the mountain without altering physics.
+      // Snow gusts rise and fall across the mountain without altering physics (single batched draw call).
       const gust = reduced() ? 0 : (1 - Math.cos(clock * 0.55)) / 2;
       const flakes = reduced() ? 0 : 40 + Math.floor(42 * gust);
-      for (let i = 1; i <= flakes; i++) {
-        const depth = noise(i + 325);
-        const x = mod(noise(i + 28) * width - sled.x * (0.4 + depth) - clock * 14 - gust * (90 + 80 * depth), width);
-        const y = mod(noise(i) * heightView + clock * (19 + 42 * depth) - cameraY * 0.4, heightView);
-        const r = 0.65 + depth * 1.35;
-        oval(x, y, r, r, '#ffffff9c');
+      if (flakes > 0) {
+        ctx.beginPath();
+        for (let i = 1; i <= flakes; i++) {
+          const depth = noise(i + 325);
+          const x = mod(noise(i + 28) * width - sled.x * (0.4 + depth) - clock * 14 - gust * (90 + 80 * depth), width);
+          const y = mod(noise(i) * heightView + clock * (19 + 42 * depth) - cameraY * 0.4, heightView);
+          const r = 0.65 + depth * 1.35;
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, TAU);
+        }
+        ctx.fillStyle = '#ffffff9c';
+        ctx.fill();
       }
 
       // Peripheral hazard edge vignette for low fuel or dangerous mid-air pitch.
@@ -2773,23 +2776,28 @@ const Host = (() => {
   if ('ResizeObserver' in window) new ResizeObserver(resize).observe(stage);
   window.addEventListener('resize', resize);
 
+  const hudCache = [];
   function renderHud() {
     const items = game.hud();
     const conn = Pair.connected();
     items.push(['Controller', conn ? 'Connected' : 'Not paired']);
     if (hud.childElementCount !== items.length) {
       hud.textContent = '';
+      hudCache.length = 0;
       items.forEach(() => { const box = el('div', 'hud-item'); box.append(el('small'), el('b')); hud.append(box); });
     }
-    items.forEach(([label, value, warn], i) => {       // only touch the DOM when a value changes
-      const box = hud.children[i], k = box.firstChild, v = box.lastChild, text = String(value);
-      if (k.textContent !== label) k.textContent = label;
-      if (v.textContent !== text) {
+    for (let i = 0; i < items.length; i++) {
+      const [label, value, warn] = items[i], text = String(value), w = !!warn, prev = hudCache[i];
+      if (prev && prev[0] === label && prev[1] === text && prev[2] === w) continue;
+      const box = hud.children[i], k = box.firstChild, v = box.lastChild;
+      if (!prev || prev[0] !== label) k.textContent = label;
+      if (!prev || prev[1] !== text) {
         v.textContent = text;
-        if (label === 'Gifts' || label === 'Hits' || label === 'Pairs') { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
+        if (prev && label === 'Gifts') { box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); }
       }
-      box.classList.toggle('warn', !!warn);
-    });
+      if (!prev || prev[2] !== w) box.classList.toggle('warn', w);
+      hudCache[i] = [label, text, w];
+    }
   }
 
   function frame(t) {
@@ -3509,25 +3517,27 @@ const Backdrop = (() => {
   }
   /** Layers are separate canvases, so depth costs only a CSS transform: no repainting. */
   let placed = '';
+  const snowEl = $('#snow');
+  const coarseHover = matchMedia('(hover: none)');
   function move() {
     const w = innerWidth, h = innerHeight;
     if (key !== `${w}x${h}`) { key = `${w}x${h}`; build(w, h); placed = ''; }
     const sc = Math.min(window.scrollY, 600) / 600;
-    const now = `${px.toFixed(2)},${py.toFixed(2)},${sc.toFixed(2)}`;
+    const now = `${px.toFixed(3)},${py.toFixed(3)},${sc.toFixed(3)}`;
     if (now === placed) return;
     placed = now;
-    const snow = $('#snow');
-    if (snow) snow.style.transform = `translate(${Math.round(px * 90)}px, 0)`;    // wind follows the pointer
-    for (const l of layers) l.off.style.transform = `translate(${Math.round(-px * l.depth)}px, ${Math.round(-py * l.depth * 0.35 - sc * l.depth * 0.4)}px)`;
+    if (snowEl) snowEl.style.transform = `translate3d(${Math.round(px * 90)}px, 0, 0)`;
+    for (const l of layers) l.off.style.transform = `translate3d(${Math.round(-px * l.depth)}px, ${Math.round(-py * l.depth * 0.35 - sc * l.depth * 0.4)}px, 0)`;
   }
   function frame(now) {
-    if (document.hidden || document.body.classList.contains('playing')) { raf = 0; return; }
+    if (document.hidden || document.body.classList.contains('playing')) { raf = 0; last = 0; return; }
     raf = requestAnimationFrame(frame);
-    if (now - last < 33) return;
+    const dt = last ? Math.min(MAX_DT, (now - last) / 1000) : 0.016;
     last = now;
     const still = Settings.data.reduced;
-    if (matchMedia('(hover: none)').matches) { tx = Math.sin(now / 3800) * 0.35; ty = Math.cos(now / 5200) * 0.2; }
-    px += ((still ? 0 : tx) - px) * 0.08; py += ((still ? 0 : ty) - py) * 0.08;
+    if (coarseHover.matches) { tx = Math.sin(now / 3800) * 0.35; ty = Math.cos(now / 5200) * 0.2; }
+    const k = 1 - Math.exp(-4.8 * dt);
+    px += ((still ? 0 : tx) - px) * k; py += ((still ? 0 : ty) - py) * k;
     move();
   }
   addEventListener('pointermove', e => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; }, { passive: true });
@@ -3572,12 +3582,11 @@ const Hero = (() => {
   const CW = 560, CH = 200;
   canvas.width = CW; canvas.height = CH;
   const c = canvas.getContext('2d');
-  let start = 0, last = 0, raf = 0, tilt = '', visible = false;
+  let start = 0, raf = 0, tilt = '', visible = false;
   function frame(now) {
     if (document.hidden || document.body.classList.contains('playing')) { raf = 0; return; }
     raf = requestAnimationFrame(frame);
-    if (now - last < 33 || !hero.offsetParent) return;
-    last = now;
+    if (!hero.offsetParent) return;
     const still = Settings.data.reduced, look = Backdrop.look();
     const next = still ? '' : `perspective(700px) rotateY(${(look.x * 12).toFixed(1)}deg) rotateX(${(-look.y * 10).toFixed(1)}deg)`;
     if (next !== tilt) { tilt = next; title.style.transform = next; }
