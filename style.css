@@ -417,3 +417,25 @@ body.playing #bg3d { visibility: hidden; }
 .hero { padding-top: 132px; }
 #merry { pointer-events: none; }
 @media (max-width: 599px) { .hero { padding-top: 150px; } }
+
+/* ---------- Opening intro screen (3D ice rocks & warp) ---------- */
+#intro { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; text-align: center; color: #fff; padding: 24px; background: radial-gradient(ellipse at 50% 35%, #232a86, #0d1046 45%, #02030f); transition: opacity .65s .4s, visibility 0s 1.05s; overflow: hidden; }
+#intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#intro > :not(canvas) { position: relative; animation: introRise .9s cubic-bezier(.2, 1.3, .3, 1) both; }
+#intro h2 { margin: 0; font: 900 clamp(3rem, 11vw, 8.2rem)/.95 Impact, "Arial Black", "Trebuchet MS", system-ui, sans-serif; letter-spacing: .02em; text-transform: uppercase; color: #fff; transform: rotate(-4deg); text-shadow: 1px 1px #6f8cff, 2px 2px #5b76ee, 3px 3px #4a62d6, 4px 4px #3c51bb, 5px 5px #3143a0, 6px 6px #283785, 0 22px 40px #000b; }
+#intro h2 span { display: block; }
+#intro p { margin: 28px 0 24px; font-size: clamp(.98rem, 2.2vw, 1.15rem); color: #e9eeff; animation-delay: .25s; }
+#intro button { border: 0; background: #4f73ff; color: #fff; font: 800 1.2rem Impact, "Arial Black", system-ui, sans-serif; letter-spacing: .08em; padding: 14px 36px; min-height: 48px; cursor: pointer; clip-path: polygon(2% 6%, 100% 0, 98% 96%, 0 100%); animation-delay: .45s; transition: background .2s, transform .2s; }
+#intro button:hover { transform: scale(1.07); background: #6d8bff; }
+#intro button:focus-visible { outline: 0; background: #fff; color: #1b2270; }
+#intro small { margin-top: 5vh; opacity: .65; animation-delay: .7s; }
+#intro.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+@keyframes introRise { from { opacity: 0; transform: translateY(40px) scale(.85); } }
+@media (max-height: 460px) {
+  #intro { padding: 12px; }
+  #intro h2 { font-size: clamp(2.1rem, 11vh, 4rem); }
+  #intro p { margin: 12px 0; font-size: .92rem; }
+  #intro small { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #intro > :not(canvas) { animation: none; } }
+html.reduced #intro > :not(canvas) { animation: none; }

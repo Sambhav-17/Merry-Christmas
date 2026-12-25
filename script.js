@@ -3791,6 +3791,67 @@ function bindGlobal() {
   window.addEventListener('storage', e => { if (e.key === 'npa.profile.v1') { Profile.reload(); Hub.refresh(); } });
 }
 
+/* Opening screen: drifting 3D ice rocks with warp transition */
+function runIntro(onDone) {
+  const elNode = document.createElement('div');
+  elNode.id = 'intro';
+  elNode.innerHTML = '<canvas aria-hidden="true"></canvas><h2><span>North Pole</span><span>Climber</span></h2><p>Two screens, one sleigh under one midnight sky.</p><button type="button">Start game</button><small>Turn your sound on for the best experience</small>';
+  document.body.appendChild(elNode);
+  const c = elNode.querySelector('canvas'), g = c.getContext('2d');
+  const calm = Settings.data.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const R = (a, b) => a + Math.random() * (b - a);
+  const make = star => ({
+    x: R(-1, 1), y: R(-1, 1), z: R(0.1, 1), star, a: R(0, 7), s: R(-0.6, 0.6),
+    p: Array.from({ length: 6 }, (_, i) => [i + R(-0.3, 0.3), R(0.5, 1)])
+  });
+  const items = Array.from({ length: 220 }, (_, i) => make(i > 65));
+  const facets = ['#6f86e8', '#46589f', '#232e63', '#141a3d', '#1d2652', '#3a4a8c'];
+  let w = 0, h = 0, mx = 0, my = 0, warp = 0, last = 0, done = false, entering = false;
+  elNode.addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
+  function frame(ms) {
+    if (done) return;
+    requestAnimationFrame(frame);
+    if (document.hidden) { last = ms; return; }
+    const dt = last ? Math.min(0.05, (ms - last) / 1000) : 0.016;
+    last = ms;
+    if (w !== innerWidth || h !== innerHeight) { w = c.width = innerWidth; h = c.height = innerHeight; }
+    else g.clearRect(0, 0, w, h);
+    const speed = calm ? 0 : 0.04 + warp;
+    for (const it of items) {
+      it.z -= speed * dt;
+      it.a += it.s * dt * (calm ? 0 : 1);
+      if (it.z < 0.08) Object.assign(it, make(it.star), { z: 1 });
+      const x = w / 2 + (it.x - mx * 0.15) * w * 0.45 / it.z;
+      const y = h / 2 + (it.y - my * 0.15) * h * 0.45 / it.z;
+      g.globalAlpha = Math.min(1, (1 - it.z) * 2.2);
+      if (it.star) {
+        g.strokeStyle = '#dfe6ff'; g.lineWidth = 1.6; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(x, y);
+        g.lineTo(x + (x - w / 2) * warp * 0.12, y + (y - h / 2) * warp * 0.12 + 0.1);
+        g.stroke();
+        continue;
+      }
+      const r = 10 / it.z;
+      const pts = it.p.map(([a, k]) => [x + Math.cos(a + it.a) * r * k, y + Math.sin(a + it.a) * r * k]);
+      for (let i = 0; i < 6; i++) {
+        const p = pts[i], q = pts[(i + 1) % 6];
+        g.fillStyle = facets[i];
+        g.beginPath(); g.moveTo(x, y); g.lineTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.fill();
+      }
+    }
+    g.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+  elNode.querySelector('button').addEventListener('click', () => {
+    if (entering) return;
+    entering = true;
+    Sfx.init(); Sfx.play('start');
+    warp = calm ? 0 : 2.5;
+    elNode.classList.add('gone');
+    setTimeout(() => { done = true; elNode.remove(); onDone(); }, calm ? 150 : 1050);
+  });
+}
+
 function init() {
   decorate();
   if (Pair.isController) {
@@ -3806,8 +3867,14 @@ function init() {
   App.show('home', {});
   if (!Store.available()) UI.toast('Saving is blocked', 'Progress will last only until you close this tab.', '\u26A0\uFE0F');
   // ?mode=game jumps straight to the two-screen climber
-  Backdrop.start(); Hero.start(); Words.start();
-  if (new URLSearchParams(location.search).get('mode') === 'game') App.play('climber');
+  const startHomeMotion = () => { Backdrop.start(); Hero.start(); Words.start(); Globe.start(); };
+  if (new URLSearchParams(location.search).get('mode') === 'game') {
+    startHomeMotion();
+    App.play('climber');
+  } else {
+    Globe.stop();
+    runIntro(startHomeMotion);
+  }
 }
 
 init();
